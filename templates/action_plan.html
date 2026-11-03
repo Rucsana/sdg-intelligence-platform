@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Idea-to-Action Generator | SDG Intelligence</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* ── Action Generator Hero ── */
+        .action-hero {
+            position: relative;
+            padding: 70px 20px 60px;
+            text-align: center;
+            overflow: hidden;
+            background: linear-gradient(135deg, #fef3c7, #d1fae5, #e0f2fe, #fef3c7);
+            background-size: 300% 300%;
+            animation: gradientShift 10s ease infinite;
+        }
+        .action-hero::before {
+            content: "";
+            position: absolute;
+            width: 400px; height: 400px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fcd34d, transparent 70%);
+            top: -140px; left: -100px;
+            opacity: 0.35;
+            animation: float 14s ease-in-out infinite;
+        }
+        .action-hero::after {
+            content: "";
+            position: absolute;
+            width: 340px; height: 340px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #6ee7b7, transparent 70%);
+            bottom: -90px; right: -70px;
+            opacity: 0.35;
+            animation: float 14s ease-in-out infinite;
+            animation-delay: -7s;
+        }
+        .action-hero h1 {
+            position: relative;
+            z-index: 1;
+            margin: 10px 0;
+            font-size: clamp(2rem, 4.5vw, 3.2rem);
+            background: linear-gradient(135deg, #b45309, #15803d, #0369a1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .action-hero p, .action-hero .eyebrow { position: relative; z-index: 1; }
+        .action-hero > p:not(.eyebrow) {
+            max-width: 680px;
+            margin: 0 auto 10px;
+            color: #374151;
+        }
+
+        .action-container {
+            width: min(100% - 32px, 1050px);
+            margin: 0 auto;
+            padding: 40px 0 85px;
+        }
+
+        /* ── Action Input Card ── */
+        .action-input-card {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: 0 8px 30px rgba(23, 107, 77, 0.08);
+            margin-bottom: 35px;
+            animation: cardRise 0.5s ease both;
+        }
+        .action-input-card h2 {
+            margin-top: 0;
+            color: #176b4d;
+        }
+        .action-input-card textarea {
+            width: 100%;
+            padding: 14px;
+            border: 1.5px solid #cdded3;
+            border-radius: 10px;
+            font: inherit;
+            font-size: 1rem;
+            line-height: 1.7;
+            background: #fafdfb;
+            resize: vertical;
+            transition: border-color 0.18s, box-shadow 0.18s;
+        }
+        .action-input-card textarea:focus {
+            outline: none;
+            border-color: #5ba982;
+            box-shadow: 0 0 0 3px rgba(91, 169, 130, 0.18);
+        }
+
+        /* ── Roadmap Header Card ── */
+        .plan-summary-card {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-top: 6px solid var(--sdg-color);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(23, 107, 77, 0.08);
+            margin-bottom: 35px;
+            animation: cardRise 0.5s ease both;
+        }
+        .plan-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .plan-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            border-radius: 999px;
+            background: var(--sdg-color);
+            color: white;
+            font-weight: 800;
+            font-size: 0.9rem;
+        }
+        .plan-toolbar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .plan-tool-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border: 1.5px solid #cdded3;
+            border-radius: 8px;
+            background: white;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #2b4c40;
+            cursor: pointer;
+            transition: background 0.16s, transform 0.15s;
+        }
+        .plan-tool-btn:hover {
+            background: #edf7f0;
+            transform: translateY(-1px);
+        }
+
+        /* ── Interactive 4-Phase Stepper ── */
+        .timeline-container {
+            position: relative;
+            margin: 35px 0;
+            padding-left: 20px;
+        }
+        .timeline-container::before {
+            content: "";
+            position: absolute;
+            top: 20px;
+            bottom: 20px;
+            left: 39px;
+            width: 4px;
+            background: linear-gradient(180deg, var(--sdg-color), #5ba982);
+            border-radius: 999px;
+            opacity: 0.6;
+        }
+        @media (max-width: 600px) {
+            .timeline-container { padding-left: 0; }
+            .timeline-container::before { left: 19px; }
+        }
+
+        .phase-card {
+            position: relative;
+            margin-bottom: 28px;
+            padding-left: 60px;
+            animation: cardRise 0.5s ease both;
+        }
+        .phase-node {
+            position: absolute;
+            left: 0;
+            top: 14px;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--sdg-color);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1rem;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+            z-index: 2;
+            transition: transform 0.2s;
+        }
+        .phase-card:hover .phase-node {
+            transform: scale(1.12);
+        }
+        .phase-content {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 4px 18px rgba(23, 107, 77, 0.06);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .phase-card:hover .phase-content {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(23, 107, 77, 0.1);
+        }
+        .phase-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .phase-title {
+            margin: 0;
+            font-size: 1.25rem;
+            color: #18352e;
+        }
+        .phase-timeline {
+            display: inline-block;
+            padding: 4px 12px;
+            background: #eef7f2;
+            color: #176b4d;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+        }
+        .phase-objective {
+            color: #526b61;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin: 6px 0 16px;
+        }
+        .steps-checklist {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .step-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: #fafdfb;
+            border: 1px solid #e9f2ec;
+            transition: background 0.15s;
+        }
+        .step-item:hover {
+            background: #edf7f0;
+        }
+        .step-checkbox {
+            margin-top: 4px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #176b4d;
+        }
+        .step-text {
+            color: #374151;
+            font-size: 0.92rem;
+            line-height: 1.55;
+            cursor: pointer;
+        }
+
+        /* ── Stakeholders & Resources Grid ── */
+        .plan-grid-2col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin: 35px 0;
+        }
+        .plan-box {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 18px;
+            padding: 26px;
+            box-shadow: 0 6px 20px rgba(23, 107, 77, 0.06);
+        }
+        .plan-box h3 {
+            margin-top: 0;
+            color: #176b4d;
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .item-list-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 14px;
+        }
+        .stakeholder-card, .resource-card {
+            background: #fbfdfc;
+            border: 1px solid #e8f0eb;
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+        .stakeholder-card strong, .resource-card strong {
+            display: block;
+            color: #18352e;
+            font-size: 0.92rem;
+            margin-bottom: 4px;
+        }
+        .stakeholder-card p, .resource-card p {
+            margin: 0;
+            color: #526b61;
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+
+        /* ── KPIs Card ── */
+        .kpi-section {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 18px;
+            padding: 28px;
+            box-shadow: 0 6px 20px rgba(23, 107, 77, 0.06);
+            margin: 35px 0;
+        }
+        .kpi-section h3 {
+            margin-top: 0;
+            color: #176b4d;
+            font-size: 1.25rem;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .kpi-item {
+            background: linear-gradient(135deg, #f0fdf4, #edf7f0);
+            border: 1.5px solid #cde8d7;
+            border-radius: 14px;
+            padding: 18px;
+            transition: transform 0.18s;
+        }
+        .kpi-item:hover {
+            transform: translateY(-2px);
+        }
+        .kpi-icon {
+            font-size: 1.6rem;
+            display: block;
+            margin-bottom: 6px;
+        }
+        .kpi-text {
+            color: #2b4c40;
+            font-size: 0.88rem;
+            font-weight: 600;
+            line-height: 1.55;
+            margin: 0;
+        }
+
+        /* ── Risk Matrix ── */
+        .risk-section {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 18px;
+            padding: 28px;
+            box-shadow: 0 6px 20px rgba(23, 107, 77, 0.06);
+            margin: 35px 0;
+        }
+        .risk-section h3 {
+            margin-top: 0;
+            color: #991b1b;
+            font-size: 1.25rem;
+        }
+        .risk-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-top: 16px;
+        }
+        .risk-item {
+            background: #fff8f8;
+            border: 1px solid #fed7d7;
+            border-left: 5px solid #dc2626;
+            border-radius: 12px;
+            padding: 16px;
+        }
+        .risk-item strong {
+            display: block;
+            color: #991b1b;
+            font-size: 0.92rem;
+            margin-bottom: 4px;
+        }
+        .risk-item p {
+            margin: 0;
+            color: #4b5563;
+            font-size: 0.88rem;
+            line-height: 1.55;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="brand" href="/">🌍 SDG Intelligence</a>
+
+    <div class="nav-account">
+        <a class="nav-button" href="/">Home</a>
+        <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
+        <a class="nav-button" href="{{ url_for('detect_sdg_page') }}">Detector</a>
+        <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
+        <a class="nav-button signup-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
+        <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
+        <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+        {% if username %}
+            <span class="welcome-user">Hi, {{ username }}!</span>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <button class="nav-button" type="submit">Log out</button>
+            </form>
+        {% else %}
+            <a class="nav-button" href="{{ url_for('login') }}">Log in</a>
+            <a class="nav-button" href="{{ url_for('register') }}">Sign up</a>
+        {% endif %}
+        <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+    </div>
+</nav>
+
+<!-- HERO -->
+<header class="action-hero">
+    <p class="eyebrow">INTELLIGENCE PLATFORM FEATURE</p>
+    <h1>⚡ Idea-to-Action Generator</h1>
+    <p>
+        Transform sustainability problems and community ideas into concrete, phased execution plans.
+        Equipped with stakeholders, resources, measurable KPIs, and risk management blueprints.
+    </p>
+    <span class="disclaimer">
+        ℹ️ Rule-based algorithmic planning engine. Produces practical project roadmaps grounded in UN implementation methodologies.
+    </span>
+</header>
+
+<!-- FLASH MESSAGES -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+        <div style="width:min(100% - 32px, 1050px); margin:20px auto 0;">
+            <div class="notice {{ category }}">{{ message }}</div>
+        </div>
+    {% endfor %}
+{% endwith %}
+
+<main class="action-container">
+
+    <!-- INPUT FORM CARD -->
+    <section class="action-input-card">
+        <h2>Describe Your Idea or Project Goal</h2>
+        <p style="color:#60756b; margin-top:0; margin-bottom:16px;">
+            Enter an idea, problem description, or project proposal. The generator will architect a 4-phase rollout plan:
+        </p>
+
+        <form method="POST" action="{{ url_for('action_generator_page') }}">
+            <textarea
+                name="idea"
+                rows="4"
+                maxlength="4000"
+                placeholder="E.g., Launching a university cafeteria food recovery and composting network to redistribute unserved meals to local shelters and fertilize campus gardens..."
+                required
+            >{{ idea_text }}</textarea>
+
+            <div style="display:grid; grid-template-columns: 1fr auto; gap:16px; align-items:end; margin-top:14px;">
+                <div class="forum-tool-field">
+                    <label for="sdg_id">Target SDG (Optional — will auto-detect if left blank)</label>
+                    <select id="sdg_id" name="sdg_id">
+                        <option value="">Auto-Detect Most Relevant SDG</option>
+                        {% for sdg in sdgs %}
+                            <option value="{{ sdg.id }}" {% if selected_sdg_id == sdg.id %}selected{% endif %}>
+                                {{ sdg.icon }} SDG {{ sdg.id }}: {{ sdg.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button class="primary-button" type="submit" style="margin-top:0; border:none; cursor:pointer;">
+                    Generate Action Roadmap ⚡
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- GENERATED PLAN OUTPUT -->
+    {% if plan %}
+        <section id="action-plan-output" style="--sdg-color: {{ plan.sdg.color }}">
+
+            <!-- Plan Summary & Header -->
+            <div class="plan-summary-card">
+                <div class="plan-header-row">
+                    <span class="plan-badge">
+                        {{ plan.sdg.icon }} SDG {{ plan.sdg.id }}: {{ plan.sdg.name }} Implementation Blueprint
+                    </span>
+
+                    <div class="plan-toolbar">
+                        <button class="plan-tool-btn" onclick="copyPlanToClipboard()">
+                            📋 Copy Full Plan
+                        </button>
+                        <button class="plan-tool-btn" onclick="window.print()">
+                            🖨️ Print / Save PDF
+                        </button>
+                        <a class="plan-tool-btn" href="{{ url_for('forum') }}">
+                            🌱 Discuss on Forum
+                        </a>
+                    </div>
+                </div>
+
+                <div style="background:#fafdfb; border:1px solid #e2ede6; border-radius:12px; padding:16px; margin:14px 0;">
+                    <strong style="color:#176b4d; display:block; font-size:0.88rem; margin-bottom:4px;">PROPOSAL CONCEPT:</strong>
+                    <p style="margin:0; color:#374151; font-size:0.95rem; line-height:1.6;">{{ plan.idea_text }}</p>
+                </div>
+
+                {% if plan.detected_keywords %}
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px;">
+                        <span style="font-size:0.8rem; font-weight:700; color:#60756b;">Core Action Themes:</span>
+                        {% for kw in plan.detected_keywords %}
+                            <span class="tag-chip">#{{ kw }}</span>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- 4-PHASE STEPPER TIMELINE -->
+            <h2 style="color:#176b4d; margin-top:40px;">📅 Phased Implementation Roadmap</h2>
+            <p style="color:#60756b; margin-top:0;">
+                Click task checkboxes to track progress as your team advances through each project stage:
+            </p>
+
+            <div class="timeline-container">
+                {% for phase in plan.phases %}
+                    <div class="phase-card">
+                        <div class="phase-node">
+                            0{{ phase.phase_num }}
+                        </div>
+                        <div class="phase-content">
+                            <div class="phase-top">
+                                <h3 class="phase-title">Phase {{ phase.phase_num }}: {{ phase.title }}</h3>
+                                <span class="phase-timeline">⏱️ {{ phase.timeline }}</span>
+                            </div>
+
+                            <p class="phase-objective">
+                                🎯 <strong>Objective:</strong> {{ phase.objective }}
+                            </p>
+
+                            <ul class="steps-checklist">
+                                {% for step in phase.steps %}
+                                    <li class="step-item">
+                                        <input type="checkbox" class="step-checkbox" id="step-{{ phase.phase_num }}-{{ loop.index }}" onchange="toggleStep(this)">
+                                        <label class="step-text" for="step-{{ phase.phase_num }}-{{ loop.index }}">{{ step }}</label>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <!-- STAKEHOLDERS & RESOURCES -->
+            <div class="plan-grid-2col">
+                <!-- Stakeholder Radar -->
+                <div class="plan-box">
+                    <h3>👥 Key Stakeholders to Mobilize</h3>
+                    <p style="color:#60756b; font-size:0.88rem; margin-top:0;">Essential coalition partners required to authorize, mentor, and execute this project:</p>
+                    <div class="item-list-stack">
+                        {% for sh in plan.stakeholders %}
+                            <div class="stakeholder-card">
+                                <strong>{{ sh.name }}</strong>
+                                <p>{{ sh.role }}</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Resource Blueprint -->
+                <div class="plan-box">
+                    <h3>🛠️ Resource Blueprint</h3>
+                    <p style="color:#60756b; font-size:0.88rem; margin-top:0;">Necessary capital, equipment, and governance infrastructure needed for rollout:</p>
+                    <div class="item-list-stack">
+                        {% for res in plan.resources %}
+                            <div class="resource-card">
+                                <strong>{{ res.category }}</strong>
+                                <p>{{ res.detail }}</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- MEASURABLE IMPACT KPIS -->
+            <div class="kpi-section">
+                <h3>📊 Measurable Indicators of Success (KPIs)</h3>
+                <p style="color:#60756b; font-size:0.88rem; margin-top:0;">
+                    Objective evaluation metrics to measure verified community and ecological impact:
+                </p>
+                <div class="kpi-grid">
+                    {% for kpi in plan.kpis %}
+                        <div class="kpi-item">
+                            <span class="kpi-icon">
+                                {% if loop.index == 1 %}📈{% elif loop.index == 2 %}🎯{% elif loop.index == 3 %}🌱{% else %}🤝{% endif %}
+                            </span>
+                            <p class="kpi-text">{{ kpi }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- RISK MITIGATION MATRIX -->
+            <div class="risk-section">
+                <h3>⚠️ Risk Assessment & Mitigation Blueprint</h3>
+                <p style="color:#60756b; font-size:0.88rem; margin-top:0;">
+                    Anticipated challenges and proactive mitigation strategies:
+                </p>
+                <div class="risk-list">
+                    {% for risk in plan.risks %}
+                        <div class="risk-item">
+                            <strong>Potential Risk: {{ risk.risk }}</strong>
+                            <p>🛡️ <strong>Mitigation Strategy:</strong> {{ risk.mitigation }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </section>
+    {% endif %}
+
+</main>
+
+<footer>
+    <p>SDG Intelligence Platform · Ideas for a sustainable future</p>
+</footer>
+
+<script>
+function toggleStep(checkbox) {
+    const label = checkbox.nextElementSibling;
+    if (checkbox.checked) {
+        label.style.textDecoration = "line-through";
+        label.style.color = "#9ca3af";
+    } else {
+        label.style.textDecoration = "none";
+        label.style.color = "#374151";
+    }
+}
+
+function copyPlanToClipboard() {
+    const planEl = document.getElementById("action-plan-output");
+    if (!planEl) return;
+    const text = planEl.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+        alert("✅ Full Action Plan copied to your clipboard!");
+    }).catch(() => {
+        alert("Could not copy automatically. You can use Print/Save PDF instead!");
+    });
+}
+</script>
+
+
+<script>
+(function() {
+    if (localStorage.getItem('sdg-dark') === '1') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var btn = document.getElementById('darkToggle');
+        if (btn) btn.textContent = '☀️';
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('darkToggle');
+    if (btn) {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            btn.textContent = '☀️';
+        }
+        btn.addEventListener('click', function() {
+            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                this.textContent = '🌙';
+                localStorage.setItem('sdg-dark', '0');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                this.textContent = '☀️';
+                localStorage.setItem('sdg-dark', '1');
+            }
+        });
+    }
+});
+</script>
+
+</body>
+</html>

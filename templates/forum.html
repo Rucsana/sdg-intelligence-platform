@@ -1,0 +1,313 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Community Forum | SDG Intelligence</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <nav class="navbar">
+        <a class="brand" href="/">🌍 SDG Intelligence</a>
+
+        <div class="nav-account">
+            <a class="nav-button" href="/">Home</a>
+            <a class="nav-button" href="{{ url_for('detect_sdg_page') }}">Detector</a>
+            <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
+            <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
+        <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
+        <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+            {% if username %}
+                <span class="welcome-user">Hi, {{ username }}!</span>
+
+                <form method="POST" action="{{ url_for('logout') }}">
+                    <button class="nav-button" type="submit">
+                        Log out
+                    </button>
+                </form>
+            {% else %}
+                <a class="nav-button"
+                   href="{{ url_for('login') }}">Log in</a>
+
+                <a class="nav-button signup-button"
+                   href="{{ url_for('register') }}">Sign up</a>
+            {% endif %}
+            <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+    </div>
+    </nav>
+
+    <main class="forum-container">
+
+        <!-- FORUM HEADING -->
+        <section class="forum-heading">
+            <p class="eyebrow">IDEAS CREATE CHANGE</p>
+            <h1>🌱 Sustainability Community</h1>
+
+            <p>
+                Ask questions, share ideas, and collaborate on
+                solutions for a better future.
+            </p>
+        </section>
+
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="notice {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        <!-- CREATE A POST -->
+        {% if username %}
+            <section class="post-form-card">
+                <h2>Share your idea</h2>
+
+                <form method="POST"
+                      action="{{ url_for('create_post') }}"
+                      class="post-form">
+
+                    <label for="title">Post title</label>
+
+                    <input
+                        id="title"
+                        name="title"
+                        type="text"
+                        maxlength="120"
+                        placeholder="What would you like to discuss?"
+                        required
+                    >
+
+                    <label for="sdg_id">Choose an SDG</label>
+
+                    <select id="sdg_id" name="sdg_id" required>
+                        <option value="">Select a goal...</option>
+
+                        {% for sdg in sdgs %}
+                            <option value="{{ sdg.id }}"
+                                {% if selected_sdg|string == sdg.id|string %}
+                                    selected
+                                {% endif %}>
+                                {{ sdg.icon }} SDG {{ sdg.id }}:
+                                {{ sdg.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="content">Your question or idea</label>
+
+                    <textarea
+                        id="content"
+                        name="content"
+                        rows="5"
+                        maxlength="5000"
+                        placeholder="Describe the problem, your idea, or a possible solution..."
+                        required
+                    ></textarea>
+
+                    <label for="tags">Tags (optional)</label>
+
+                    <input
+                        type="text"
+                        id="tags"
+                        name="tags"
+                        maxlength="300"
+                        placeholder="Sustainability, StudentInnovation, CleanEnergy"
+                    >
+
+                    <p class="form-hint">
+                        Use commas between tags — up to 8 tags, letters and numbers only.
+                    </p>
+
+                    <button class="primary-button" type="submit">
+                        Publish post →
+                    </button>
+                </form>
+            </section>
+        {% else %}
+            <section class="post-form-card">
+                <h2>Have an idea to share?</h2>
+                <p>Log in or create an account to publish a post.</p>
+
+                <a class="nav-button signup-button"
+                   href="{{ url_for('login') }}">
+                    Log in to participate
+                </a>
+            </section>
+        {% endif %}
+
+        <!-- SEARCH, FILTER AND SORT -->
+        <section class="forum-tools">
+            <h2>🔎 Find a discussion</h2>
+
+            <form method="GET"
+                  action="{{ url_for('forum') }}"
+                  class="forum-tools-form">
+
+                <div class="forum-tool-field">
+                    <label for="search-query">Search posts</label>
+
+                    <input
+                        type="search"
+                        id="search-query"
+                        name="q"
+                        placeholder="Search titles or ideas..."
+                        value="{{ search_query }}"
+                    >
+                </div>
+
+                <div class="forum-tool-field">
+                    <label for="sdg-filter">Filter by SDG</label>
+
+                    <select id="sdg-filter" name="sdg">
+                        <option value="">All SDGs</option>
+
+                        {% for sdg in sdgs %}
+                            <option
+                                value="{{ sdg.id }}"
+                                {% if selected_sdg|string == sdg.id|string %}
+                                    selected
+                                {% endif %}
+                            >
+                                SDG {{ sdg.id }} — {{ sdg.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="forum-tool-field">
+                    <label for="sort-order">Sort discussions</label>
+
+                    <select id="sort-order" name="sort">
+                        <option value="newest"
+                            {% if sort_by == "newest" %}selected{% endif %}>
+                            Newest first
+                        </option>
+
+                        <option value="oldest"
+                            {% if sort_by == "oldest" %}selected{% endif %}>
+                            Oldest first
+                        </option>
+                    </select>
+                </div>
+
+                <div class="forum-tool-actions">
+                    <button type="submit"
+                            class="nav-button signup-button">
+                        Apply Filters
+                    </button>
+
+                    <a href="{{ url_for('forum') }}"
+                       class="nav-button">
+                        Clear
+                    </a>
+                </div>
+            </form>
+
+            <p class="search-result-note">
+                Showing {{ posts|length }}
+                {% if posts|length == 1 %}
+                    discussion.
+                {% else %}
+                    discussions.
+                {% endif %}
+            </p>
+        </section>
+
+        <!-- COMMUNITY POSTS -->
+        <section class="forum-posts">
+            <div class="forum-posts-heading">
+                <h2>Community discussions</h2>
+            </div>
+
+            {% if posts %}
+                {% for post in posts %}
+                    <article class="forum-post-card">
+
+                        <div class="post-meta">
+                            <span>
+                                SDG {{ post.sdg_id }}:
+                                {{ sdgs[post.sdg_id - 1].name }}
+                            </span>
+
+                            <span>By {{ post.username }}</span>
+                        </div>
+
+                        <h3>{{ post.title }}</h3>
+
+                        <p class="post-content">{{ post.content }}</p>
+
+                        {% if post.tag_list %}
+                            <div class="post-tags">
+                                {% for tag in post.tag_list %}
+                                    <a class="tag-chip"
+                                       href="{{ url_for('forum', tag=tag) }}">#{{ tag }}</a>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                        <p class="comment-count">
+                            💬 {{ post.comment_count }} comments
+                        </p>
+
+                        <a class="discussion-link"
+                           href="{{ url_for('post_detail', post_id=post.id) }}">
+                            View discussion and comment →
+                        </a>
+
+                    </article>
+                {% endfor %}
+            {% else %}
+                <div class="empty-forum">
+                    <span>🌍</span>
+                    <h3>No matching discussions</h3>
+
+                    <p>
+                        We couldn't find any posts matching your
+                        search or selected SDG. Try different
+                        keywords or clear your filters.
+                    </p>
+                </div>
+            {% endif %}
+        </section>
+
+    </main>
+
+<script>
+(function() {
+    if (localStorage.getItem('sdg-dark') === '1') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var btn = document.getElementById('darkToggle');
+        if (btn) btn.textContent = '☀️';
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('darkToggle');
+    if (btn) {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            btn.textContent = '☀️';
+        }
+        btn.addEventListener('click', function() {
+            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                this.textContent = '🌙';
+                localStorage.setItem('sdg-dark', '0');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                this.textContent = '☀️';
+                localStorage.setItem('sdg-dark', '1');
+            }
+        });
+    }
+});
+</script>
+
+</body>
+</html>

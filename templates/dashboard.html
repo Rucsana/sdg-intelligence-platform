@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Impact Dashboard | SDG Intelligence</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* ── Dashboard Hero ── */
+        .dash-hero {
+            position: relative;
+            padding: 70px 20px 58px;
+            text-align: center;
+            overflow: hidden;
+            background: linear-gradient(135deg, #dcfce7, #dbeafe, #fef3c7, #e0f2fe);
+            background-size: 300% 300%;
+            animation: gradientShift 11s ease infinite;
+        }
+        .dash-hero::before {
+            content: "";
+            position: absolute;
+            width: 400px; height: 400px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #86efac, transparent 70%);
+            top: -130px; left: -90px;
+            opacity: 0.35; animation: float 14s ease-in-out infinite;
+        }
+        .dash-hero::after {
+            content: "";
+            position: absolute;
+            width: 330px; height: 330px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #93c5fd, transparent 70%);
+            bottom: -80px; right: -60px;
+            opacity: 0.35; animation: float 14s ease-in-out infinite; animation-delay: -7s;
+        }
+        .dash-hero h1 {
+            position: relative; z-index: 1;
+            font-size: clamp(2rem, 4.5vw, 3.2rem);
+            background: linear-gradient(135deg, #15803d, #0369a1, #b45309);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin: 10px 0;
+        }
+        .dash-hero > p { position: relative; z-index: 1; max-width: 680px; margin: 0 auto 10px; color: #374151; }
+        .dash-hero .eyebrow { position: relative; z-index: 1; }
+
+        .dash-container {
+            width: min(100% - 32px, 1150px);
+            margin: 0 auto;
+            padding: 38px 0 85px;
+        }
+
+        /* ── KPI Cards Grid ── */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 35px;
+        }
+        .kpi-card {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 18px;
+            padding: 22px 20px;
+            box-shadow: 0 6px 20px rgba(23, 107, 77, 0.06);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.18s, box-shadow 0.18s;
+            animation: cardRise 0.4s ease both;
+            position: relative;
+            overflow: hidden;
+        }
+        .kpi-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px rgba(23, 107, 77, 0.12);
+        }
+        .kpi-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .kpi-label {
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: #60756b;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+        }
+        .kpi-icon-badge {
+            font-size: 1.4rem;
+        }
+        .kpi-value {
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: #176b4d;
+            line-height: 1.1;
+            margin-bottom: 4px;
+        }
+        .kpi-subtext {
+            font-size: 0.82rem;
+            color: #60756b;
+            margin: 0;
+        }
+
+        /* ── Section Blocks ── */
+        .dash-section {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 30px rgba(23, 107, 77, 0.07);
+            margin-bottom: 32px;
+            animation: cardRise 0.5s ease both;
+        }
+        .dash-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 22px;
+            border-bottom: 1px solid #eef3f0;
+            padding-bottom: 14px;
+        }
+        .dash-section-header h2 {
+            margin: 0;
+            font-size: 1.35rem;
+            color: #176b4d;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ── SDG Coverage Bar Chart ── */
+        .sdg-dist-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 14px;
+        }
+        .sdg-dist-row {
+            background: #fafdfb;
+            border: 1px solid #e8f2ec;
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: transform 0.15s;
+        }
+        .sdg-dist-row:hover {
+            transform: translateX(3px);
+            background: #f3f9f5;
+        }
+        .sdg-dist-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .sdg-dist-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #18352e;
+            text-decoration: none;
+        }
+        .sdg-dist-title:hover {
+            text-decoration: underline;
+        }
+        .sdg-dist-badge {
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 999px;
+        }
+        .badge-active {
+            background: #e2f4e8;
+            color: #176b4d;
+        }
+        .badge-gap {
+            background: #fef3c7;
+            color: #b45309;
+        }
+        .dist-bar-track {
+            height: 8px;
+            background: #e8edea;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .dist-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--sdg-color, #176b4d);
+            width: var(--pct, 0%);
+            animation: barGrow 0.8s ease both;
+        }
+
+        /* ── Tag Cloud ── */
+        .tag-cloud-box {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            padding: 10px 0;
+        }
+        .cloud-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: #eef7f2;
+            color: #176b4d;
+            border: 1px solid #cde8d7;
+            font-weight: 700;
+            text-decoration: none;
+            transition: transform 0.15s, background 0.15s;
+        }
+        .cloud-chip:hover {
+            transform: scale(1.08);
+            background: #176b4d;
+            color: white;
+        }
+        .cloud-count {
+            font-size: 0.72rem;
+            opacity: 0.8;
+        }
+
+        /* ── Recent Ideas Table / List ── */
+        .recent-ideas-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .recent-idea-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: #fafdfb;
+            border: 1px solid #eef3f0;
+            transition: background 0.15s;
+        }
+        .recent-idea-item:hover {
+            background: #f3f9f5;
+        }
+        .recent-idea-left {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .recent-idea-left strong a {
+            color: #18352e;
+            text-decoration: none;
+            font-size: 0.95rem;
+        }
+        .recent-idea-left strong a:hover {
+            color: #176b4d;
+            text-decoration: underline;
+        }
+        .recent-idea-meta {
+            font-size: 0.8rem;
+            color: #60756b;
+        }
+
+        /* ── Export Toolbar ── */
+        .dash-toolbar-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1.5px solid #c8ddd0;
+            background: white;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #176b4d;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.15s;
+        }
+        .dash-toolbar-btn:hover {
+            background: #edf7f0;
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="brand" href="/">🌍 SDG Intelligence</a>
+    <div class="nav-account">
+        <a class="nav-button" href="/">Home</a>
+        <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
+        <a class="nav-button" href="{{ url_for('detect_sdg_page') }}">Detector</a>
+        <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
+        <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
+        <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
+        <a class="nav-button signup-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+        {% if username %}
+            <span class="welcome-user">Hi, {{ username }}!</span>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <button class="nav-button" type="submit">Log out</button>
+            </form>
+        {% else %}
+            <a class="nav-button" href="{{ url_for('login') }}">Log in</a>
+            <a class="nav-button signup-button" href="{{ url_for('register') }}">Sign up</a>
+        {% endif %}
+
+        <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+    </div>
+</nav>
+
+<!-- HERO -->
+<header class="dash-hero">
+    <p class="eyebrow">INTELLIGENCE PLATFORM FEATURE</p>
+    <h1>📊 Sustainability Impact Dashboard</h1>
+    <p>
+        Real-time metrics, goal coverage analytics, and cross-SDG innovation intelligence computed live from our community platform.
+    </p>
+    <div style="margin-top:16px;">
+        <button class="dash-toolbar-btn" onclick="window.print()">
+            🖨️ Print / Save Impact Report
+        </button>
+    </div>
+</header>
+
+<main class="dash-container" id="printable-dashboard">
+
+    <!-- TOP 5 KPI CARDS -->
+    <section class="kpi-row">
+        <div class="kpi-card">
+            <div class="kpi-card-top">
+                <span class="kpi-label">Ideas Published</span>
+                <span class="kpi-icon-badge">💡</span>
+            </div>
+            <div class="kpi-value">{{ total_posts }}</div>
+            <p class="kpi-subtext">Sustainability solutions logged</p>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-card-top">
+                <span class="kpi-label">Active Changemakers</span>
+                <span class="kpi-icon-badge">👥</span>
+            </div>
+            <div class="kpi-value">{{ total_users }}</div>
+            <p class="kpi-subtext">Registered innovators & scholars</p>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-card-top">
+                <span class="kpi-label">Discussions & Peer Feedback</span>
+                <span class="kpi-icon-badge">💬</span>
+            </div>
+            <div class="kpi-value">{{ total_comments }}</div>
+            <p class="kpi-subtext">Peer reviews and refinements</p>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-card-top">
+                <span class="kpi-label">UN SDG Coverage</span>
+                <span class="kpi-icon-badge">🎯</span>
+            </div>
+            <div class="kpi-value">{{ goals_with_posts }} / 17</div>
+            <p class="kpi-subtext">{{ sdg_coverage_pct }}% of all UN goals addressed</p>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-card-top">
+                <span class="kpi-label">Synergy Bridges</span>
+                <span class="kpi-icon-badge">🔗</span>
+            </div>
+            <div class="kpi-value">{{ synergy_bridges_found }}</div>
+            <p class="kpi-subtext">Cross-SDG collaborative links</p>
+        </div>
+    </section>
+
+    <!-- SDG REPRESENTATION & COVERAGE MATRIX -->
+    <section class="dash-section">
+        <div class="dash-section-header">
+            <h2>🌍 United Nations 17 SDGs Representation Matrix</h2>
+            <span style="font-size:0.85rem; color:#60756b; font-weight:700;">
+                {{ goals_with_posts }} active · {{ 17 - goals_with_posts }} innovation opportunities
+            </span>
+        </div>
+        <p style="color:#526b61; font-size:0.9rem; margin-top:-10px; margin-bottom:18px;">
+            Identifies community focus areas and spotlights neglected sustainability goals ready for new student initiatives:
+        </p>
+
+        <div class="sdg-dist-grid">
+            {% for sdg in sdg_distribution %}
+                <div class="sdg-dist-row" style="--sdg-color: {{ sdg.color }};">
+                    <div class="sdg-dist-meta">
+                        <a class="sdg-dist-title" href="{{ url_for('forum', sdg=sdg.id) }}">
+                            <span>{{ sdg.icon }}</span>
+                            <span>SDG {{ sdg.id }}: {{ sdg.name }}</span>
+                        </a>
+                        <span class="sdg-dist-badge {% if sdg.post_count > 0 %}badge-active{% else %}badge-gap{% endif %}">
+                            {{ sdg.post_count }} idea{{ 's' if sdg.post_count != 1 else '' }}
+                        </span>
+                    </div>
+
+                    <div class="dist-bar-track">
+                        <div class="dist-bar-fill" style="--pct: {{ sdg.bar_pct }}%;"></div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- TRENDING TAGS CLOUD & PLATFORM HEALTH -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:24px; margin-bottom:32px;">
+        <!-- Tag Cloud -->
+        <div class="dash-section" style="margin-bottom:0;">
+            <div class="dash-section-header">
+                <h2>🏷️ Trending Sustainability Themes</h2>
+            </div>
+            <p style="color:#526b61; font-size:0.9rem; margin-top:-10px; margin-bottom:14px;">
+                Most frequent themes tagged by the community:
+            </p>
+
+            {% if tag_cloud %}
+                <div class="tag-cloud-box">
+                    {% for item in tag_cloud %}
+                        <a class="cloud-chip" href="{{ url_for('forum', tag=item.tag) }}" style="font-size: {{ item.scale }}rem;">
+                            #{{ item.tag }}
+                            <span class="cloud-count">({{ item.count }})</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p style="color:#9ca3af; font-size:0.9rem;">No tags created yet. Publish posts with tags to populate the intelligence cloud!</p>
+            {% endif %}
+        </div>
+
+        <!-- Community Health & Engagement -->
+        <div class="dash-section" style="margin-bottom:0;">
+            <div class="dash-section-header">
+                <h2>📈 Platform Collaboration Health</h2>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:16px; margin-top:10px;">
+                <div style="background:#fafdfb; border:1px solid #e8f0eb; border-radius:12px; padding:16px;">
+                    <strong style="display:block; color:#176b4d; font-size:0.95rem; margin-bottom:4px;">Discussion Density Ratio</strong>
+                    <div style="font-size:1.8rem; font-weight:800; color:#18352e;">{{ avg_comments_per_post }} <span style="font-size:0.9rem; font-weight:600; color:#60756b;">comments / idea</span></div>
+                    <p style="margin:4px 0 0; color:#60756b; font-size:0.84rem;">Measures peer-review engagement and collaborative discourse on the platform.</p>
+                </div>
+
+                <div style="background:#fafdfb; border:1px solid #e8f0eb; border-radius:12px; padding:16px;">
+                    <strong style="display:block; color:#176b4d; font-size:0.95rem; margin-bottom:4px;">Cross-Disciplinary Potential</strong>
+                    <div style="font-size:1.8rem; font-weight:800; color:#18352e;">{{ synergy_bridges_found }} <span style="font-size:0.9rem; font-weight:600; color:#60756b;">active cross-goal links</span></div>
+                    <p style="margin:4px 0 0; color:#60756b; font-size:0.84rem;">Identifies multidimensional projects spanning complementary UN Sustainable Development Goals.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RECENT HIGH-IMPACT COMMUNITY IDEAS -->
+    <section class="dash-section">
+        <div class="dash-section-header">
+            <h2>✨ Recent Community Solutions</h2>
+            <a class="dash-toolbar-btn" href="{{ url_for('forum') }}">View All in Forum →</a>
+        </div>
+
+        {% if recent_posts %}
+            <div class="recent-ideas-list">
+                {% for post in recent_posts %}
+                    <div class="recent-idea-item">
+                        <div class="recent-idea-left">
+                            <strong>
+                                <a href="{{ url_for('post_detail', post_id=post.id) }}">{{ post.title }}</a>
+                            </strong>
+                            <span class="recent-idea-meta">
+                                By <strong>{{ post.username }}</strong> · {{ post.created_at }} · SDG {{ post.sdg_id }}
+                            </span>
+                        </div>
+                        <div>
+                            <span style="font-size:0.82rem; font-weight:800; background:#e2f4e8; color:#176b4d; padding:4px 10px; border-radius:999px;">
+                                💬 {{ post.comment_count }}
+                            </span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p style="color:#9ca3af; font-size:0.9rem;">No ideas published yet.</p>
+        {% endif %}
+    </section>
+
+</main>
+
+<footer>
+    <p>SDG Intelligence Platform · Ideas for a sustainable future</p>
+</footer>
+
+<script>
+(function() {
+    if (localStorage.getItem('sdg-dark') === '1') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var btn = document.getElementById('darkToggle');
+        if (btn) btn.textContent = '☀️';
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('darkToggle');
+    if (btn) {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            btn.textContent = '☀️';
+        }
+        btn.addEventListener('click', function() {
+            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                this.textContent = '🌙';
+                localStorage.setItem('sdg-dark', '0');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                this.textContent = '☀️';
+                localStorage.setItem('sdg-dark', '1');
+            }
+        });
+    }
+});
+</script>
+</body>
+</html>

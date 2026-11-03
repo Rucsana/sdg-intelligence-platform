@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDG Problem Detector | SDG Intelligence</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* ── Page-specific styles ── */
+        .detect-hero {
+            position: relative;
+            padding: 70px 20px 60px;
+            text-align: center;
+            overflow: hidden;
+            background: linear-gradient(135deg, #c8f0d8, #d8ecf8, #e8d8f8, #d0f0e0);
+            background-size: 300% 300%;
+            animation: gradientShift 10s ease infinite;
+        }
+        .detect-hero::before {
+            content: "";
+            position: absolute;
+            width: 360px; height: 360px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #6ee7b7, transparent 70%);
+            top: -120px; left: -80px;
+            opacity: 0.3;
+            animation: float 12s ease-in-out infinite;
+        }
+        .detect-hero::after {
+            content: "";
+            position: absolute;
+            width: 300px; height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #93c5fd, transparent 70%);
+            bottom: -90px; right: -60px;
+            opacity: 0.3;
+            animation: float 12s ease-in-out infinite;
+            animation-delay: -6s;
+        }
+        .detect-hero h1 {
+            position: relative;
+            z-index: 1;
+            margin: 10px 0;
+            font-size: clamp(1.9rem, 4vw, 3rem);
+            background: linear-gradient(135deg, #0d5c3a, #176b4d, #0a7a6e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .detect-hero p,
+        .detect-hero .eyebrow { position: relative; z-index: 1; }
+        .detect-hero > p:not(.eyebrow) {
+            max-width: 620px;
+            margin: 0 auto 6px;
+            color: #3a5c4f;
+        }
+        .disclaimer {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 14px;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.7);
+            border: 1px solid rgba(23,107,77,0.2);
+            font-size: 0.82rem;
+            color: #40574b;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ── Input card ── */
+        .detect-container {
+            width: min(100% - 32px, 760px);
+            margin: 0 auto;
+            padding: 40px 0 80px;
+        }
+        .detect-form-card {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: 0 8px 32px rgba(23,107,77,0.08);
+            animation: cardRise 0.5s ease both;
+        }
+        .detect-form-card h2 { margin-top: 0; }
+        .detect-form-card textarea {
+            width: 100%;
+            padding: 14px;
+            border: 1.5px solid #cdded3;
+            border-radius: 10px;
+            font: inherit;
+            font-size: 1rem;
+            line-height: 1.7;
+            resize: vertical;
+            transition: border-color 0.18s, box-shadow 0.18s;
+            background: #fafcfb;
+        }
+        .detect-form-card textarea:focus {
+            outline: none;
+            border-color: #5ba982;
+            box-shadow: 0 0 0 3px rgba(91,169,130,0.18);
+        }
+        .detect-actions {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+
+        /* ── Results section ── */
+        .results-section {
+            margin-top: 36px;
+        }
+        .results-section h2 {
+            margin-bottom: 22px;
+            font-size: 1.5rem;
+        }
+        .result-card {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-left: 6px solid var(--sdg-color);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 18px;
+            box-shadow: 0 6px 22px rgba(23,107,77,0.07);
+            animation: cardRise 0.45s ease both;
+        }
+        .result-card:nth-child(2) { animation-delay: 0.08s; }
+        .result-card:nth-child(3) { animation-delay: 0.16s; }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .result-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: var(--sdg-color);
+            color: white;
+            font-size: 0.85rem;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+        }
+        .result-name {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #18352e;
+        }
+        .result-rank {
+            margin-left: auto;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #60756b;
+        }
+        .match-bar-wrapper {
+            background: #eef5f1;
+            border-radius: 999px;
+            height: 10px;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+        .match-bar {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--sdg-color);
+            animation: barGrow 0.7s ease both;
+            animation-delay: 0.2s;
+        }
+        @keyframes barGrow {
+            from { width: 0 !important; }
+        }
+        .match-percent {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #60756b;
+            margin-bottom: 12px;
+        }
+        .result-description {
+            color: #526b61;
+            font-size: 0.95rem;
+            margin-bottom: 14px;
+            line-height: 1.6;
+        }
+        .matched-keywords {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-bottom: 16px;
+        }
+        .keyword-chip {
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1.5px solid var(--sdg-color);
+            color: var(--sdg-color);
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+        .result-links {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* ── No-match state ── */
+        .no-match-card {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 18px;
+            padding: 40px 24px;
+            text-align: center;
+            box-shadow: 0 6px 22px rgba(23,107,77,0.07);
+            animation: cardRise 0.5s ease both;
+        }
+        .no-match-card span {
+            font-size: 2.8rem;
+            display: block;
+            margin-bottom: 10px;
+        }
+        .no-match-card p { color: #60756b; line-height: 1.7; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="brand" href="/">🌍 SDG Intelligence</a>
+
+    <div class="nav-account">
+        <a class="nav-button" href="/">Home</a>
+        <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
+        <a class="nav-button signup-button" href="{{ url_for('detect_sdg_page') }}">Detector</a>
+        <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
+        <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
+        <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
+        <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+        {% if username %}
+            <span class="welcome-user">Hi, {{ username }}!</span>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <button class="nav-button" type="submit">Log out</button>
+            </form>
+        {% else %}
+            <a class="nav-button" href="{{ url_for('login') }}">Log in</a>
+            <a class="nav-button signup-button" href="{{ url_for('register') }}">Sign up</a>
+        {% endif %}
+        <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+    </div>
+</nav>
+
+<!-- HERO -->
+<header class="detect-hero">
+    <p class="eyebrow">AI-ENABLED FEATURE</p>
+    <h1>🔍 SDG Problem Detector</h1>
+    <p>
+        Describe a sustainability problem or idea in your own words.
+        The system will analyse your text and suggest the most relevant
+        UN Sustainable Development Goals.
+    </p>
+    <span class="disclaimer">
+        ℹ️ This tool uses keyword analysis, not a generative AI.
+        Results are ranked suggestions, not definitive answers.
+    </span>
+</header>
+
+<!-- FLASH MESSAGES -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+        <div style="width:min(100% - 32px, 760px); margin:20px auto 0;">
+            <div class="notice {{ category }}">{{ message }}</div>
+        </div>
+    {% endfor %}
+{% endwith %}
+
+<main class="detect-container">
+
+    <!-- INPUT FORM -->
+    <div class="detect-form-card">
+        <h2>Describe your problem or idea</h2>
+        <p style="color:#60756b; margin-top:0; margin-bottom:16px;">
+            Write a sentence or two. For example:
+            <em>"Children in our town can't afford school supplies and many drop out before finishing secondary school."</em>
+        </p>
+
+        <form method="POST" action="{{ url_for('detect_sdg_page') }}">
+            <textarea
+                name="problem"
+                rows="5"
+                maxlength="2000"
+                placeholder="Describe a sustainability problem, idea, or challenge..."
+                required
+            >{{ user_text }}</textarea>
+
+            <p class="form-hint" style="margin-top:6px;">
+                Maximum 2000 characters.
+                The more specific your description, the more accurate the suggestions.
+            </p>
+
+            <div class="detect-actions">
+                <button class="primary-button" type="submit"
+                        style="margin-top:0; border:none; cursor:pointer;">
+                    Analyse my problem →
+                </button>
+
+                {% if searched %}
+                    <a class="nav-button" href="{{ url_for('detect_sdg_page') }}">
+                        Start again
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- RESULTS -->
+    {% if searched %}
+        <section class="results-section">
+            <h2>
+                {% if results %}
+                    🎯 Top {{ results|length }} matching SDG{{ 's' if results|length > 1 else '' }}
+                {% else %}
+                    No strong matches found
+                {% endif %}
+            </h2>
+
+            {% if results %}
+                {% for result in results %}
+                    <div class="result-card"
+                         style="--sdg-color: {{ result.color }}">
+
+                        <div class="result-header">
+                            <span class="result-badge">
+                                {{ result.icon }} SDG {{ result.sdg_id }}
+                            </span>
+                            <span class="result-name">{{ result.name }}</span>
+                            <span class="result-rank">
+                                {% if loop.first %}⭐ Best match{% elif loop.index == 2 %}2nd match{% else %}3rd match{% endif %}
+                            </span>
+                        </div>
+
+                        <!-- Match strength bar -->
+                        <div class="match-bar-wrapper">
+                            <div class="match-bar"
+                                 style="width: {{ result.percent }}%"></div>
+                        </div>
+                        <p class="match-percent">
+                            Relevance: {{ result.percent }}%
+                        </p>
+
+                        <p class="result-description">{{ result.description }}</p>
+
+                        <!-- Matched keywords -->
+                        {% if result.matched %}
+                            <p style="font-size:0.85rem; font-weight:700;
+                                      color:#40574b; margin-bottom:8px;">
+                                Keywords detected:
+                            </p>
+                            <div class="matched-keywords">
+                                {% for kw in result.matched %}
+                                    <span class="keyword-chip">{{ kw }}</span>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                        <div class="result-links">
+                            <a class="nav-button signup-button"
+                               href="{{ url_for('sdg_page', sdg_id=result.sdg_id) }}">
+                                Explore SDG {{ result.sdg_id }} →
+                            </a>
+                            <a class="nav-button"
+                               href="{{ url_for('forum', sdg=result.sdg_id) }}">
+                                See related posts
+                            </a>
+                        </div>
+                    </div>
+                {% endfor %}
+
+                <p style="color:#60756b; font-size:0.88rem; margin-top:18px;">
+                    💡 <strong>Tip:</strong> A real problem often connects to multiple SDGs.
+                    Explore all three suggestions and consider sharing your idea on the forum!
+                </p>
+
+            {% else %}
+                <div class="no-match-card">
+                    <span>🤔</span>
+                    <h3>Not enough information to match an SDG</h3>
+                    <p>
+                        Try adding more detail — describe who is affected, what the
+                        challenge is, and what kind of solution might help.
+                        The more specific your description, the better the suggestions.
+                    </p>
+                    <p>
+                        You can also
+                        <a href="{{ url_for('forum') }}"
+                           style="color:#176b4d; font-weight:700;">
+                            browse the community forum
+                        </a>
+                        for inspiration.
+                    </p>
+                </div>
+            {% endif %}
+        </section>
+    {% endif %}
+
+</main>
+
+<footer>
+    <p>SDG Intelligence Platform · Ideas for a sustainable future</p>
+</footer>
+
+
+<script>
+(function() {
+    if (localStorage.getItem('sdg-dark') === '1') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var btn = document.getElementById('darkToggle');
+        if (btn) btn.textContent = '☀️';
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('darkToggle');
+    if (btn) {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            btn.textContent = '☀️';
+        }
+        btn.addEventListener('click', function() {
+            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                this.textContent = '🌙';
+                localStorage.setItem('sdg-dark', '0');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                this.textContent = '☀️';
+                localStorage.setItem('sdg-dark', '1');
+            }
+        });
+    }
+});
+</script>
+
+</body>
+</html>

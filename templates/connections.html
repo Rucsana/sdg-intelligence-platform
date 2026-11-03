@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cross-SDG Connection Engine | SDG Intelligence</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* ── Hero for Connection Engine ── */
+        .conn-hero {
+            position: relative;
+            padding: 70px 20px 60px;
+            text-align: center;
+            overflow: hidden;
+            background: linear-gradient(135deg, #d8ecf8, #c8f0d8, #f5e8d8, #d0e8f8);
+            background-size: 300% 300%;
+            animation: gradientShift 11s ease infinite;
+        }
+        .conn-hero::before {
+            content: "";
+            position: absolute;
+            width: 380px; height: 380px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #93c5fd, transparent 70%);
+            top: -120px; left: -80px;
+            opacity: 0.35;
+            animation: float 13s ease-in-out infinite;
+        }
+        .conn-hero::after {
+            content: "";
+            position: absolute;
+            width: 320px; height: 320px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #6ee7b7, transparent 70%);
+            bottom: -90px; right: -60px;
+            opacity: 0.35;
+            animation: float 13s ease-in-out infinite;
+            animation-delay: -6s;
+        }
+        .conn-hero h1 {
+            position: relative;
+            z-index: 1;
+            margin: 10px 0;
+            font-size: clamp(2rem, 4.5vw, 3.2rem);
+            background: linear-gradient(135deg, #025078, #176b4d, #0d9488);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .conn-hero p, .conn-hero .eyebrow { position: relative; z-index: 1; }
+        .conn-hero > p:not(.eyebrow) {
+            max-width: 660px;
+            margin: 0 auto 10px;
+            color: #2b4c40;
+        }
+
+        .conn-container {
+            width: min(100% - 32px, 1050px);
+            margin: 0 auto;
+            padding: 40px 0 80px;
+        }
+
+        /* ── Pair Selector Form ── */
+        .conn-form-card {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 30px rgba(23, 107, 77, 0.08);
+            margin-bottom: 35px;
+            animation: cardRise 0.5s ease both;
+        }
+        .conn-selector-row {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr auto;
+            gap: 16px;
+            align-items: end;
+        }
+        @media (max-width: 768px) {
+            .conn-selector-row { grid-template-columns: 1fr; }
+        }
+        .conn-bridge-symbol {
+            font-size: 1.8rem;
+            color: #176b4d;
+            font-weight: 800;
+            text-align: center;
+            padding-bottom: 10px;
+        }
+
+        /* ── Bridge Visualization ── */
+        .bridge-display {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: 0 8px 30px rgba(23, 107, 77, 0.08);
+            margin-bottom: 35px;
+            animation: cardRise 0.5s 0.1s ease both;
+        }
+        .bridge-cards-container {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 20px;
+            align-items: center;
+            margin-bottom: 28px;
+        }
+        @media (max-width: 800px) {
+            .bridge-cards-container { grid-template-columns: 1fr; }
+        }
+        .goal-node {
+            background: #fafdfb;
+            border: 2px solid var(--sdg-color);
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.04);
+            transition: transform 0.2s;
+        }
+        .goal-node:hover {
+            transform: translateY(-3px);
+        }
+        .goal-node-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .goal-node-icon {
+            font-size: 2.2rem;
+        }
+        .goal-node-title {
+            font-weight: 800;
+            font-size: 1.15rem;
+            color: var(--sdg-color);
+        }
+        .bridge-connector {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .bridge-connector-icon {
+            font-size: 2.4rem;
+            animation: iconBounce 2s ease-in-out infinite;
+        }
+        .bridge-pill {
+            display: inline-block;
+            background: #e2f4e8;
+            color: #176b4d;
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        /* ── Scientific Rationale Box ── */
+        .rationale-box {
+            background: linear-gradient(135deg, #f0fdf4, #edf7f0);
+            border-left: 6px solid #176b4d;
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-top: 15px;
+        }
+        .rationale-box h3 {
+            margin-top: 0;
+            color: #176b4d;
+            font-size: 1.1rem;
+        }
+        .rationale-box p {
+            margin-bottom: 0;
+            color: #2b4c40;
+            line-height: 1.7;
+        }
+
+        /* ── All Synergies for SDG A ── */
+        .synergies-section {
+            margin-top: 35px;
+        }
+        .synergies-grid-page {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .synergy-item {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 4px 14px rgba(23, 107, 77, 0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .synergy-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(23, 107, 77, 0.1);
+        }
+        .synergy-item strong {
+            display: block;
+            color: #176b4d;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+        .synergy-item p {
+            color: #526b61;
+            font-size: 0.88rem;
+            line-height: 1.6;
+            margin-bottom: 0;
+        }
+
+        /* ── Bridging Posts ── */
+        .bridging-posts-section {
+            margin-top: 40px;
+        }
+        .bridging-posts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+            gap: 18px;
+            margin-top: 18px;
+        }
+        .bridging-card {
+            background: white;
+            border: 1px solid #e0e9e3;
+            border-top: 4px solid var(--sdg-color);
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: 0 4px 16px rgba(23, 107, 77, 0.06);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .bridging-card h4 {
+            margin: 10px 0 8px;
+            font-size: 1.1rem;
+        }
+        .bridging-card p {
+            color: #526b61;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 12px;
+        }
+
+        /* ── Custom Idea Multi-Goal Analyzer ── */
+        .custom-analyzer-card {
+            background: linear-gradient(135deg, #ffffff, #f7faf8);
+            border: 2px dashed #a2c8b4;
+            border-radius: 20px;
+            padding: 32px;
+            margin-top: 45px;
+            box-shadow: 0 8px 26px rgba(23, 107, 77, 0.06);
+        }
+        .custom-analyzer-card h2 {
+            margin-top: 0;
+            color: #176b4d;
+        }
+        .custom-analyzer-card textarea {
+            width: 100%;
+            padding: 14px;
+            border: 1.5px solid #cdded3;
+            border-radius: 10px;
+            font: inherit;
+            font-size: 1rem;
+            line-height: 1.7;
+            background: white;
+            resize: vertical;
+        }
+        .custom-analyzer-card textarea:focus {
+            outline: none;
+            border-color: #5ba982;
+            box-shadow: 0 0 0 3px rgba(91, 169, 130, 0.18);
+        }
+        .custom-results-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+            margin-top: 22px;
+        }
+        .custom-result-pill {
+            background: white;
+            border: 1.5px solid var(--sdg-color);
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .custom-result-pill strong {
+            color: var(--sdg-color);
+            display: block;
+            margin-bottom: 6px;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="brand" href="/">🌍 SDG Intelligence</a>
+
+    <div class="nav-account">
+        <a class="nav-button" href="/">Home</a>
+        <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
+        <a class="nav-button" href="{{ url_for('detect_sdg_page') }}">Detector</a>
+        <a class="nav-button signup-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
+        <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
+        <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
+        <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+        {% if username %}
+            <span class="welcome-user">Hi, {{ username }}!</span>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <button class="nav-button" type="submit">Log out</button>
+            </form>
+        {% else %}
+            <a class="nav-button" href="{{ url_for('login') }}">Log in</a>
+            <a class="nav-button" href="{{ url_for('register') }}">Sign up</a>
+        {% endif %}
+        <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+    </div>
+</nav>
+
+<!-- HERO -->
+<header class="conn-hero">
+    <p class="eyebrow">INTELLIGENCE PLATFORM FEATURE</p>
+    <h1>🌐 Cross-SDG Connection Engine</h1>
+    <p>
+        The 17 Sustainable Development Goals do not function in isolation.
+        Discover systemic bridges, shared mechanisms, and community projects that connect different goals.
+    </p>
+</header>
+
+<!-- FLASH MESSAGES -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+        <div style="width:min(100% - 32px, 1050px); margin:20px auto 0;">
+            <div class="notice {{ category }}">{{ message }}</div>
+        </div>
+    {% endfor %}
+{% endwith %}
+
+<main class="conn-container">
+
+    <!-- GOAL PAIR SELECTOR -->
+    <div class="conn-form-card">
+        <h2 style="margin-top:0; color:#176b4d;">Select Any Two SDGs to Analyze Connection</h2>
+        <p style="color:#60756b; margin-top:0; margin-bottom:18px;">
+            Choose two goals to reveal scientific interlinkages and see how action in one accelerates the other.
+        </p>
+
+        <form method="GET" action="{{ url_for('cross_connections') }}">
+            <div class="conn-selector-row">
+                <div class="forum-tool-field">
+                    <label for="sdg_a">Primary Goal (Goal A)</label>
+                    <select id="sdg_a" name="sdg_a" required>
+                        {% for sdg in sdgs %}
+                            <option value="{{ sdg.id }}" {% if sdg.id == sdg_a %}selected{% endif %}>
+                                {{ sdg.icon }} SDG {{ sdg.id }}: {{ sdg.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="conn-bridge-symbol">↔</div>
+
+                <div class="forum-tool-field">
+                    <label for="sdg_b">Partner Goal (Goal B)</label>
+                    <select id="sdg_b" name="sdg_b" required>
+                        {% for sdg in sdgs %}
+                            <option value="{{ sdg.id }}" {% if sdg.id == sdg_b %}selected{% endif %}>
+                                {{ sdg.icon }} SDG {{ sdg.id }}: {{ sdg.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <button type="submit" class="primary-button" style="margin-top:0; border:none; cursor:pointer;">
+                        Explore Linkage →
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- CONNECTION BRIDGE DISPLAY -->
+    <section class="bridge-display">
+        <div class="bridge-cards-container">
+            <!-- Goal A Node -->
+            <div class="goal-node" style="--sdg-color: {{ sdg_a_info.color }}">
+                <div class="goal-node-header">
+                    <span class="goal-node-icon">{{ sdg_a_info.icon }}</span>
+                    <div>
+                        <span style="font-size:0.8rem; font-weight:800; color:#60756b;">GOAL {{ sdg_a }}</span>
+                        <div class="goal-node-title">{{ sdg_a_info.name }}</div>
+                    </div>
+                </div>
+                <p style="color:#526b61; font-size:0.9rem; margin-bottom:0;">
+                    {{ sdg_a_info.description }}
+                </p>
+                <a href="{{ url_for('sdg_page', sdg_id=sdg_a) }}" style="display:inline-block; margin-top:12px; color:var(--sdg-color); font-weight:700; font-size:0.88rem;">
+                    View SDG details ↗
+                </a>
+            </div>
+
+            <!-- Bridge Center -->
+            <div class="bridge-connector">
+                <span class="bridge-connector-icon">🔗</span>
+                <span class="bridge-pill">Systemic Bridge</span>
+            </div>
+
+            <!-- Goal B Node -->
+            <div class="goal-node" style="--sdg-color: {{ sdg_b_info.color }}">
+                <div class="goal-node-header">
+                    <span class="goal-node-icon">{{ sdg_b_info.icon }}</span>
+                    <div>
+                        <span style="font-size:0.8rem; font-weight:800; color:#60756b;">GOAL {{ sdg_b }}</span>
+                        <div class="goal-node-title">{{ sdg_b_info.name }}</div>
+                    </div>
+                </div>
+                <p style="color:#526b61; font-size:0.9rem; margin-bottom:0;">
+                    {{ sdg_b_info.description }}
+                </p>
+                <a href="{{ url_for('sdg_page', sdg_id=sdg_b) }}" style="display:inline-block; margin-top:12px; color:var(--sdg-color); font-weight:700; font-size:0.88rem;">
+                    View SDG details ↗
+                </a>
+            </div>
+        </div>
+
+        <!-- Scientific Rationale -->
+        <div class="rationale-box">
+            <h3>🔬 UN Interlinkage Analysis: SDG {{ sdg_a }} & SDG {{ sdg_b }}</h3>
+            {% if synergy_match %}
+                <p>{{ synergy_match.rationale }}</p>
+            {% else %}
+                <p>
+                    While SDG {{ sdg_a }} and SDG {{ sdg_b }} target distinct sectors, they intersect through
+                    holistic sustainability governance, resource allocation, and community resilience. Progress in
+                    <strong>{{ sdg_a_info.name }}</strong> lays critical socio-economic ground for advancing <strong>{{ sdg_b_info.name }}</strong>.
+                </p>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- ALL RECOGNIZED SYNERGIES FOR GOAL A -->
+    <section class="synergies-section">
+        <h2 style="color:#176b4d;">📚 Other Recognized UN Synergies for SDG {{ sdg_a }}</h2>
+        <p style="color:#60756b; margin-top:0;">
+            Research by international sustainability councils highlights these top inter-goal multipliers for {{ sdg_a_info.name }}:
+        </p>
+
+        <div class="synergies-grid-page">
+            {% for syn in all_synergies_a %}
+                <div class="synergy-item">
+                    <strong>{{ syn.target_info.icon }} SDG {{ syn.target_sdg }}: {{ syn.target_info.name }}</strong>
+                    <p>{{ syn.rationale }}</p>
+                    <a href="{{ url_for('cross_connections', sdg_a=sdg_a, sdg_b=syn.target_sdg) }}"
+                       style="display:inline-block; margin-top:10px; color:#176b4d; font-weight:700; font-size:0.82rem;">
+                        Explore this pair ↔
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- BRIDGING COMMUNITY POSTS -->
+    <section class="bridging-posts-section">
+        <h2 style="color:#176b4d;">💬 Community Ideas Connected to These Goals</h2>
+        <p style="color:#60756b; margin-top:0;">
+            Explore discussions posted in either SDG {{ sdg_a }} or SDG {{ sdg_b }}:
+        </p>
+
+        {% if bridging_posts %}
+            <div class="bridging-posts-grid">
+                {% for post in bridging_posts %}
+                    <article class="bridging-card" style="--sdg-color: {{ post.sdg_info.color }}">
+                        <div>
+                            <span style="font-size:0.82rem; font-weight:800; color:var(--sdg-color);">
+                                {{ post.sdg_info.icon }} SDG {{ post.sdg_id }}: {{ post.sdg_info.name }}
+                            </span>
+                            <h4>{{ post.title }}</h4>
+                            <p>{{ post.content[:130] }}{% if post.content|length > 130 %}...{% endif %}</p>
+                            
+                            {% if post.tag_list %}
+                                <div class="post-tags" style="margin: 6px 0 10px;">
+                                    {% for tag in post.tag_list %}
+                                        <span class="tag-chip">#{{ tag }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div style="margin-top:14px; border-top:1px solid #eef3f0; padding-top:10px; display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:0.82rem; color:#60756b;">By {{ post.username }}</span>
+                            <a class="nav-button" href="{{ url_for('post_detail', post_id=post.id) }}" style="font-size:0.82rem; padding:5px 12px;">
+                                View Post →
+                            </a>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-forum" style="background:white; border:1px solid #e0e9e3; border-radius:16px;">
+                <span>💡</span>
+                <h3>No community posts in these goals yet</h3>
+                <p>
+                    Be the pioneer! Publish a project idea in either SDG {{ sdg_a }} or SDG {{ sdg_b }} on our forum.
+                </p>
+                <a class="nav-button signup-button" href="{{ url_for('forum') }}">
+                    Visit Community Forum →
+                </a>
+            </div>
+        {% endif %}
+    </section>
+
+    <!-- CUSTOM IDEA MULTI-GOAL ANALYZER -->
+    <section class="custom-analyzer-card">
+        <h2>⚡ Multi-Goal Impact Analyzer</h2>
+        <p style="color:#40574b; line-height:1.7;">
+            Have a project or solution? Enter your description below. The Cross-SDG Connection Engine
+            will pinpoint every sustainability goal your idea impacts simultaneously:
+        </p>
+
+        <form method="POST" action="{{ url_for('cross_connections', sdg_a=sdg_a, sdg_b=sdg_b) }}">
+            <textarea
+                name="idea"
+                rows="4"
+                placeholder="E.g., Solar-powered cold storage units managed by women's cooperatives to prevent vegetable spoilage and increase market earnings for small farming families..."
+                required
+            >{{ custom_idea }}</textarea>
+
+            <button type="submit" class="primary-button" style="margin-top:14px; border:none; cursor:pointer;">
+                Analyze Cross-Goal Impact →
+            </button>
+        </form>
+
+        {% if custom_detection %}
+            <div style="margin-top:24px;">
+                <h3 style="color:#176b4d; margin-bottom:12px;">
+                    🎯 Multiple SDGs Impacted by Your Idea:
+                </h3>
+                <div class="custom-results-row">
+                    {% for cd in custom_detection %}
+                        <div class="custom-result-pill" style="--sdg-color: {{ cd.color }}">
+                            <div style="font-size:1.6rem; margin-bottom:4px;">{{ cd.icon }}</div>
+                            <strong>SDG {{ cd.sdg_id }}: {{ cd.name }}</strong>
+                            <span style="font-size:0.82rem; color:#60756b; display:block; margin-bottom:8px;">
+                                Affinity Score: {{ cd.percent }}%
+                            </span>
+                            <p style="color:#526b61; font-size:0.85rem; margin-bottom:8px;">
+                                {{ cd.description }}
+                            </p>
+                            {% if cd.matched %}
+                                <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                                    {% for kw in cd.matched %}
+                                        <span class="tag-chip" style="font-size:0.75rem; padding:2px 8px;">{{ kw }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+    </section>
+
+</main>
+
+<footer>
+    <p>SDG Intelligence Platform · Ideas for a sustainable future</p>
+</footer>
+
+
+<script>
+(function() {
+    if (localStorage.getItem('sdg-dark') === '1') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var btn = document.getElementById('darkToggle');
+        if (btn) btn.textContent = '☀️';
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('darkToggle');
+    if (btn) {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            btn.textContent = '☀️';
+        }
+        btn.addEventListener('click', function() {
+            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                this.textContent = '🌙';
+                localStorage.setItem('sdg-dark', '0');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                this.textContent = '☀️';
+                localStorage.setItem('sdg-dark', '1');
+            }
+        });
+    }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Post | SDG Intelligence Platform</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <nav class="navbar">
+        <a href="/" class="logo">
+    🌱 SDG Intelligence
+</a>
+
+        <div class="nav-links">
+            <a href="{{ url_for('forum') }}">Community Forum</a>
+            {% if username %}
+                <span>Hi, {{ username }}!</span>
+            {% endif %}
+            <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+    </div>
+    </nav>
+
+    <main class="forum-container">
+        <a class="discussion-back"
+           href="{{ url_for('post_detail', post_id=post.id) }}">
+            ← Back to your post
+        </a>
+
+        <section class="post-form-card">
+            <h1>Edit your post ✏️</h1>
+            <p>Update your idea, question, or SDG category.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-messages">
+                        {% for category, message in messages %}
+                            <p class="flash-message {{ category }}">
+                                {{ message }}
+                            </p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST"
+                  action="{{ url_for('edit_post', post_id=post.id) }}"
+                  class="post-form">
+
+                <label for="title">Post title</label>
+                <input
+                    type="text"
+                    id="title"
+                    name="title"
+                    maxlength="120"
+                    required
+                    value="{{ request.form.get('title', post.title) }}"
+                >
+
+                <label for="sdg_id">Choose an SDG</label>
+                <select id="sdg_id" name="sdg_id" required>
+                    {% for sdg in sdgs %}
+                        <option
+                            value="{{ sdg.id }}"
+                            {% if request.form.get('sdg_id', post.sdg_id|string)|int == sdg.id %}
+                                selected
+                            {% endif %}
+                        >
+                            {{ sdg.icon }} SDG {{ sdg.id }} — {{ sdg.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <label for="content">Your post</label>
+                <textarea
+                    id="content"
+                    name="content"
+                    rows="8"
+                    maxlength="5000"
+                    required
+                >{{ request.form.get('content', post.content) }}</textarea>
+
+                <label for="tags">Tags (comma-separated)</label>
+                <input
+                    type="text"
+                    id="tags"
+                    name="tags"
+                    maxlength="300"
+                    placeholder="Sustainability, StudentInnovation, CleanEnergy"
+                    value="{{ request.form.get('tags', post.tags or '') }}"
+                >
+
+                <p class="form-hint">
+                    Add up to 8 tags separated by commas. Leave blank to keep existing tags.
+                </p>
+
+                <button type="submit" class="nav-button signup-button">
+                    Save Changes
+                </button>
+
+                <a class="nav-button"
+                   href="{{ url_for('post_detail', post_id=post.id) }}">
+                    Cancel
+                </a>
+            </form>
+        </section>
+    </main>
+
+<script>
+(function() {
+    if (localStorage.getItem('sdg-dark') === '1') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var btn = document.getElementById('darkToggle');
+        if (btn) btn.textContent = '☀️';
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('darkToggle');
+    if (btn) {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            btn.textContent = '☀️';
+        }
+        btn.addEventListener('click', function() {
+            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                this.textContent = '🌙';
+                localStorage.setItem('sdg-dark', '0');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                this.textContent = '☀️';
+                localStorage.setItem('sdg-dark', '1');
+            }
+        });
+    }
+});
+</script>
+
+</body>
+</html>

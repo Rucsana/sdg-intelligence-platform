@@ -1,0 +1,345 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ post.title }} | SDG Intelligence</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <nav class="navbar">
+        <a class="brand" href="/">🌍 SDG Intelligence</a>
+
+        <div class="nav-account">
+            <a class="nav-button"
+               href="{{ url_for('forum') }}">Community Forum</a>
+            <a class="nav-button"
+               href="{{ url_for('detect_sdg_page') }}">Detector</a>
+            <a class="nav-button"
+               href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
+            <a class="nav-button"
+               href="{{ url_for('action_generator_page') }}">Action Generator</a>
+        <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
+        <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+            {% if username %}
+                <span class="welcome-user">Hi, {{ username }}!</span>
+
+                <form method="POST" action="{{ url_for('logout') }}">
+                    <button class="nav-button" type="submit">
+                        Log out
+                    </button>
+                </form>
+            {% else %}
+                <a class="nav-button"
+                   href="{{ url_for('login') }}">Log in</a>
+
+                <a class="nav-button signup-button"
+                   href="{{ url_for('register') }}">Sign up</a>
+            {% endif %}
+            <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+    </div>
+    </nav>
+
+    <main class="forum-container">
+
+        <a class="discussion-back"
+           href="{{ url_for('forum') }}">
+            ← Back to community discussions
+        </a>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="notice {{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        <!-- ORIGINAL POST -->
+        <article class="discussion-main">
+            <p class="eyebrow">
+                🌱 SDG {{ post.sdg_id }}:
+                {{ sdg.name if sdg else "Sustainable Development Goal" }}
+            </p>
+
+            <h1>{{ post.title }}</h1>
+
+            {% if post.tag_list %}
+                <div class="post-tags">
+                    {% for tag in post.tag_list %}
+                        <a class="tag-chip"
+                           href="{{ url_for('forum', tag=tag) }}">#{{ tag }}</a>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="discussion-author">
+                Posted by <strong>{{ post.username }}</strong>
+                · {{ post.created_at }}
+            </div>
+
+            <div class="discussion-content">{{ post.content }}</div>
+        </article>
+
+        
+{% if current_user_id == post.user_id %}
+    <div class="post-owner-actions">
+        <a class="nav-button"
+           href="{{ url_for('edit_post', post_id=post.id) }}">
+            ✏️ Edit Post
+        </a>
+
+        <form method="POST"
+              action="{{ url_for('delete_post', post_id=post.id) }}"
+              onsubmit="return confirm('Delete this post and all its comments? This cannot be undone.');">
+
+            <button type="submit" class="delete-button">
+                🗑️ Delete Post
+            </button>
+        </form>
+    </div>
+{% endif %}
+
+        <!-- ACTION ROADMAP BANNER -->
+        <div class="post-action-banner">
+            <div class="action-banner-text">
+                <span class="action-sparkle">⚡ AI-ASSISTED FEATURE</span>
+                <h3>Turn this idea into an actionable project</h3>
+                <p>Generate a concrete 4-phase implementation roadmap with milestones, key stakeholders, required resources, and measurable KPIs.</p>
+            </div>
+            <a class="nav-button signup-button action-plan-launcher"
+               href="{{ url_for('action_generator_page', post_id=post.id) }}">
+                Generate Action Roadmap →
+            </a>
+        </div>
+
+        <!-- CROSS-SDG CONNECTION ENGINE -->
+        <section class="cross-sdg-panel">
+            <div class="cross-sdg-header">
+                <div>
+                    <span class="cross-engine-badge">🔗 INTELLIGENCE ENGINE</span>
+                    <h2>Cross-SDG Connections & Synergies</h2>
+                </div>
+                <a class="nav-button" href="{{ url_for('cross_connections', sdg_a=post.sdg_id) }}">
+                    Explore in Engine Matrix →
+                </a>
+            </div>
+            <p class="cross-sdg-subtitle">
+                Sustainability goals are deeply interconnected. This engine analyzes shared keywords, tags,
+                and UN systemic interlinkages between this post and other SDGs.
+            </p>
+
+            <!-- Secondary SDGs Detected In This Post -->
+            {% if cross_analysis.secondary_sdgs %}
+                <div class="cross-section-block">
+                    <h3>🎯 Secondary SDGs Addressed by this Idea</h3>
+                    <p class="muted">
+                        Beyond Primary SDG {{ post.sdg_id }}, the engine identified significant secondary impact on:
+                    </p>
+                    <div class="secondary-sdgs-grid">
+                        {% for s_sdg in cross_analysis.secondary_sdgs %}
+                            <div class="secondary-sdg-pill" style="--accent-color: {{ s_sdg.color }}">
+                                <span class="sdg-pill-icon">{{ s_sdg.icon }}</span>
+                                <div class="sdg-pill-content">
+                                    <strong>SDG {{ s_sdg.sdg_id }}: {{ s_sdg.name }}</strong>
+                                    <span class="affinity-tag">{{ s_sdg.percent }}% thematic affinity</span>
+                                    {% if s_sdg.matched %}
+                                        <div class="mini-keywords">
+                                            {% for kw in s_sdg.matched %}
+                                                <span>{{ kw }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <a class="pill-link" href="{{ url_for('sdg_page', sdg_id=s_sdg.sdg_id) }}">Explore ↗</a>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Related Posts from Other SDGs -->
+            <div class="cross-section-block">
+                <h3>🌐 Connected Ideas Across Other SDGs</h3>
+                {% if cross_analysis.connected_posts %}
+                    <p class="muted">
+                        Community discussions from other SDGs that share complementary challenges, tags, or solutions:
+                    </p>
+                    <div class="connected-posts-list">
+                        {% for conn in cross_analysis.connected_posts %}
+                            <article class="connected-post-card" style="--sdg-color: {{ conn.sdg.color }}">
+                                <div class="connected-post-top">
+                                    <span class="bridge-tag">
+                                        SDG {{ post.sdg_id }} ↔ SDG {{ conn.post.sdg_id }} ({{ conn.sdg.name }})
+                                    </span>
+                                    <span class="connection-strength">
+                                        {{ conn.strength }}% connection strength
+                                    </span>
+                                </div>
+                                <h4>
+                                    <a href="{{ url_for('post_detail', post_id=conn.post.id) }}">
+                                        {{ conn.post.title }}
+                                    </a>
+                                </h4>
+                                <p class="connection-rationale">
+                                    💡 <strong>Why they connect:</strong> {{ conn.explanation }}
+                                </p>
+                                <div class="connected-post-footer">
+                                    <span>By {{ conn.post.username }}</span>
+                                    <a class="view-bridge-link" href="{{ url_for('post_detail', post_id=conn.post.id) }}">
+                                        View connected discussion →
+                                    </a>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-connections-notice">
+                        <p>
+                            🌱 <em>No direct cross-SDG community posts matched yet. As more users tag and share diverse ideas, the engine will surface bridges automatically!</em>
+                        </p>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- UN Systemic Synergies for this SDG -->
+            {% if cross_analysis.synergy_partners %}
+                <div class="cross-section-block">
+                    <h3>📚 Recognized UN Synergies for SDG {{ post.sdg_id }}</h3>
+                    <p class="muted">
+                        Grounded in UN sustainability frameworks, advancing SDG {{ post.sdg_id }} systematically benefits:
+                    </p>
+                    <div class="synergies-grid">
+                        {% for syn in cross_analysis.synergy_partners %}
+                            <div class="synergy-card">
+                                <div class="synergy-top">
+                                    <span>{{ syn.target_info.icon }} SDG {{ syn.target_sdg }}: {{ syn.target_info.name }}</span>
+                                </div>
+                                <p class="synergy-text">{{ syn.rationale }}</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        </section>
+
+        <!-- COMMENTS -->
+        <section class="discussion-comments">
+            <h2>
+                💬 Community discussion
+                <span class="count-pill">{{ comments|length }}</span>
+            </h2>
+
+            {% if comments %}
+                <div class="comment-list">
+                    {% for comment in comments %}
+                        <article class="comment-card">
+                            <div class="comment-header">
+                                <strong>{{ comment.username }}</strong>
+                                <span>{{ comment.created_at }}</span>
+                            </div>
+
+                            <p class="comment-text">{{ comment.content }}</p>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-forum">
+                    <span>💬</span>
+                    <h3>Start the conversation</h3>
+                    <p>
+                        There are no comments yet.
+                        Share a helpful suggestion or ask a question!
+                    </p>
+                </div>
+            {% endif %}
+
+            <!-- COMMENT FORM -->
+            {% if username %}
+                <div class="comment-form-card">
+                    <h3>Write a comment</h3>
+
+                    <form method="POST"
+                          action="{{ url_for('add_comment', post_id=post.id) }}"
+                          class="post-form">
+
+                        <label for="content">Your comment</label>
+
+                        <textarea
+                            id="content"
+                            name="content"
+                            rows="4"
+                            maxlength="2000"
+                            placeholder="Share your thoughts or suggest a solution..."
+                            required
+                        ></textarea>
+
+                        <p class="form-hint">
+                            Maximum 2000 characters.
+                        </p>
+
+                        <button class="primary-button" type="submit">
+                            Post comment →
+                        </button>
+                    </form>
+                </div>
+            {% else %}
+                <div class="comment-form-card">
+                    <h3>Join the discussion</h3>
+
+                    <p>
+                        Please log in to comment on this post.
+                    </p>
+
+                    <a class="nav-button signup-button"
+                       href="{{ url_for('login') }}">
+                        Log in to comment
+                    </a>
+
+                    <a class="nav-button"
+                       href="{{ url_for('register') }}">
+                        Create an account
+                    </a>
+                </div>
+            {% endif %}
+        </section>
+    </main>
+
+<script>
+(function() {
+    if (localStorage.getItem('sdg-dark') === '1') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var btn = document.getElementById('darkToggle');
+        if (btn) btn.textContent = '☀️';
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('darkToggle');
+    if (btn) {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            btn.textContent = '☀️';
+        }
+        btn.addEventListener('click', function() {
+            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                this.textContent = '🌙';
+                localStorage.setItem('sdg-dark', '0');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                this.textContent = '☀️';
+                localStorage.setItem('sdg-dark', '1');
+            }
+        });
+    }
+});
+</script>
+
+</body>
+</html>

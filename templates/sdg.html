@@ -1,0 +1,91 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ sdg.name }} | SDG Intelligence</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    
+<nav class="navbar">
+    <a class="brand" href="/">🌍 SDG Intelligence</a>
+
+    <div class="nav-account">
+        <a class="back-link" href="/">← All goals</a>
+
+        {% if username %}
+            <span class="welcome-user">Hi, {{ username }}!</span>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <button class="nav-button" type="submit">Log out</button>
+            </form>
+        {% else %}
+            <a class="nav-button" href="{{ url_for('login') }}">Log in</a>
+            <a class="nav-button signup-button"
+               href="{{ url_for('register') }}">Sign up</a>
+        {% endif %}
+    </div>
+</nav>
+
+
+    <main class="detail-container">
+        <section class="detail-hero"
+                 style="--sdg-color: {{ sdg.color }}">
+            <span class="detail-icon">{{ sdg.icon }}</span>
+            <p class="eyebrow">SUSTAINABLE DEVELOPMENT GOAL {{ sdg.id }}</p>
+            <h1>{{ sdg.name }}</h1>
+            <p>{{ sdg.description }}</p>
+        </section>
+
+        <section class="info-section">
+            <h2>📖 About this goal</h2>
+            <p>{{ sdg.description }} This goal supports a more inclusive,
+               sustainable and resilient future.</p>
+        </section>
+
+        <section class="info-section">
+            <h2>🔎 Key challenges</h2>
+            <ul>
+                {% for challenge in sdg.challenges %}
+                <li>{{ challenge }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="info-section">
+            <h2>💡 Possible solutions</h2>
+            <ul>
+                {% for solution in sdg.solutions %}
+                <li>{{ solution }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="info-section">
+            <h2>🌱 What can we do?</h2>
+            <ul>
+                {% for action in sdg.actions %}
+                <li>{{ action }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="community-preview">
+            <h2>💬 Community discussions</h2>
+            <p>Have a question or a new idea about {{ sdg.name }}?</p>
+            <p class="muted">
+                Community posting and commenting will be available
+                in a later development phase.
+            </p>
+        </section>
+
+        <a class="primary-button" href="/">← Explore other goals</a>
+    </main>
+
+    <footer>
+        <p>SDG Intelligence Platform · Ideas for a sustainable future</p>
+    </footer>
+</body>
+</html>

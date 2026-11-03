@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDG Intelligence | Sustainable Future</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    
+<nav class="navbar">
+    <a class="brand" href="/">🌍 SDG Intelligence</a>
+
+    <div class="nav-account">
+        <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
+        <a class="nav-button" href="{{ url_for('detect_sdg_page') }}">Detector</a>
+        <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
+        <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
+        <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
+        <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+        {% if username %}
+            <span class="welcome-user">Hi, {{ username }}!</span>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <button class="nav-button" type="submit">Log out</button>
+            </form>
+        {% else %}
+            <a class="nav-button" href="{{ url_for('login') }}">Log in</a>
+            <a class="nav-button signup-button"
+               href="{{ url_for('register') }}">Sign up</a>
+        {% endif %}
+        <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+    </div>
+</nav>
+
+
+    <header class="hero">
+        <p class="eyebrow">THINK • SHARE • SUSTAIN</p>
+        <h1>Ideas for a better world.</h1>
+        <p>
+            Explore the 17 Sustainable Development Goals, discover
+            solutions, and connect with people who want to make a difference.
+        </p>
+        <a class="primary-button" href="#goals">Explore the 17 Goals ↓</a>
+    </header>
+
+    <div class="forum-entry" style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+    <a class="nav-button signup-button" href="{{ url_for('forum') }}">
+        🌱 Visit Community Forum →
+    </a>
+    <a class="nav-button" href="{{ url_for('detect_sdg_page') }}"
+       style="background:white; border-color:#176b4d; color:#176b4d;">
+        🔍 Try SDG Problem Detector →
+    </a>
+    <a class="nav-button" href="{{ url_for('cross_connections') }}"
+       style="background:white; border-color:#025078; color:#025078;">
+        🌐 Cross-SDG Connection Engine →
+    </a>
+    <a class="nav-button" href="{{ url_for('action_generator_page') }}"
+       style="background:white; border-color:#b45309; color:#b45309;">
+        ⚡ Idea-to-Action Generator →
+    </a>
+    <a class="nav-button" href="{{ url_for('impact_dashboard') }}" style="background:white; border-color:#059669; color:#059669;">📊 Impact Dashboard →</a>
+    </div>
+
+    <main class="container" id="goals">
+        <div class="section-heading">
+            <p class="eyebrow">THE UNITED NATIONS SDGs</p>
+            <h2>Explore the goals</h2>
+            <p>Choose a goal to learn about its challenges and solutions.</p>
+        </div>
+
+        <div class="sdg-grid">
+            {% for sdg in sdgs %}
+            <a class="sdg-card"
+               href="{{ url_for('sdg_page', sdg_id=sdg.id) }}"
+               style="--sdg-color: {{ sdg.color }}; --card-index: {{ loop.index0 }}">
+
+                <div class="card-top">
+                    <span class="sdg-number">GOAL {{ "%02d"|format(sdg.id) }}</span>
+                    <span class="sdg-icon">{{ sdg.icon }}</span>
+                </div>
+
+                <h3>{{ sdg.name }}</h3>
+                <p>{{ sdg.description }}</p>
+                <span class="card-link">Explore goal ↗</span>
+            </a>
+            {% endfor %}
+        </div>
+    </main>
+
+    <footer>
+        <p>SDG Intelligence Platform · Ideas for a sustainable future</p>
+    </footer>
+
+<script>
+(function() {
+    if (localStorage.getItem('sdg-dark') === '1') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var btn = document.getElementById('darkToggle');
+        if (btn) btn.textContent = '☀️';
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('darkToggle');
+    if (btn) {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            btn.textContent = '☀️';
+        }
+        btn.addEventListener('click', function() {
+            var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                this.textContent = '🌙';
+                localStorage.setItem('sdg-dark', '0');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                this.textContent = '☀️';
+                localStorage.setItem('sdg-dark', '1');
+            }
+        });
+    }
+});
+</script>
+
+</body>
+</html>
