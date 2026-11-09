@@ -423,11 +423,11 @@
         </div>
     {% else %}
         <!-- FEATURED TOP PLATFORM COLLABORATION BANNER -->
-        <div style="background: linear-gradient(135deg, #ecfdf5, #f0fdf4, #eff6ff); border: 2px solid #10b981; border-radius: 18px; padding: 24px 28px; margin-bottom: 26px; box-shadow: 0 6px 24px rgba(16,185,129,0.12);">
+        <div style="background: linear-gradient(135deg, #ecfdf5, #f0fdf4, #eff6ff); border: 2px solid #10b981; border-radius: 18px; padding: 24px 28px; margin-bottom: 16px; box-shadow: 0 6px 24px rgba(16,185,129,0.12);">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
                 <div>
                     <span style="background: #10b981; color: white; font-size: 0.78rem; font-weight: 800; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;">
-                        Top Matched Platform Collaboration
+                        🏆 Top Matched Platform Collaboration
                     </span>
                     <h3 style="margin: 6px 0 4px; color: #065f46; font-size: 1.3rem;">
                         🤝 Hua Cheng × Xie Lian Joint Sustainability Portfolio
@@ -439,6 +439,48 @@
                 <a class="primary-button" href="{{ url_for('forum', tag='joint-collaboration') }}"
                    style="background: #059669; color: white; padding: 10px 22px; border-radius: 8px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(5,150,105,0.25);">
                     Browse All 12 Collaborations →
+                </a>
+            </div>
+        </div>
+
+        <!-- LUO BINGHE × SHEN QINGQIAO COLLABORATION BANNER -->
+        <div style="background: linear-gradient(135deg, #fdf4ff, #fce7f3, #fff7ed); border: 2px solid #a855f7; border-radius: 18px; padding: 22px 28px; margin-bottom: 16px; box-shadow: 0 6px 24px rgba(168,85,247,0.10);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <span style="background: #a855f7; color: white; font-size: 0.78rem; font-weight: 800; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;">
+                        🌟 Rising Collaboration Pair
+                    </span>
+                    <h3 style="margin: 6px 0 4px; color: #6b21a8; font-size: 1.3rem;">
+                        🤝 Luo Binghe × Shen Qingqiao Sustainability Series
+                    </h3>
+                    <p style="margin: 0; color: #374151; font-size: 0.94rem;">
+                        9 co-authored initiatives covering urban farming, telemedicine, clean energy microgrids, green jobs, and cross-sector SDG financing frameworks.
+                    </p>
+                </div>
+                <a href="{{ url_for('forum', tag='luo-shen-collab') }}"
+                   style="background: #9333ea; color: white; padding: 10px 22px; border-radius: 8px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(147,51,234,0.25);">
+                    Browse 9 Collaborations →
+                </a>
+            </div>
+        </div>
+
+        <!-- LAN WANGJI × WEI WUXIAN COLLABORATION BANNER -->
+        <div style="background: linear-gradient(135deg, #eff6ff, #e0f2fe, #ecfdf5); border: 2px solid #3b82f6; border-radius: 18px; padding: 22px 28px; margin-bottom: 26px; box-shadow: 0 6px 24px rgba(59,130,246,0.10);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <span style="background: #3b82f6; color: white; font-size: 0.78rem; font-weight: 800; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;">
+                        ⚡ Dynamic Collaboration Pair
+                    </span>
+                    <h3 style="margin: 6px 0 4px; color: #1e3a8a; font-size: 1.3rem;">
+                        🤝 Lan Wangji × Wei Wuxian Innovation Alliance
+                    </h3>
+                    <p style="margin: 0; color: #374151; font-size: 0.94rem;">
+                        9 co-authored initiatives spanning community solar co-ops, climate literacy, smart water monitoring, civic tech governance, and rewilding urban spaces.
+                    </p>
+                </div>
+                <a href="{{ url_for('forum', tag='lan-wei-collab') }}"
+                   style="background: #2563eb; color: white; padding: 10px 22px; border-radius: 8px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(37,99,235,0.25);">
+                    Browse 9 Collaborations →
                 </a>
             </div>
         </div>
@@ -490,6 +532,18 @@
                                href="{{ url_for('forum', tag='joint-collaboration') }}"
                                style="padding:6px 14px; font-size:0.82rem; background: linear-gradient(135deg, #10b981, #059669); color:white; font-weight:700;">
                                 🤝 View 12 Joint Collaborations →
+                            </a>
+                        {% elif person.username in ('Luo Binghe', 'Shen Qingqiao') %}
+                            <a class="nav-button signup-button"
+                               href="{{ url_for('forum', tag='luo-shen-collab') }}"
+                               style="padding:6px 14px; font-size:0.82rem; background: linear-gradient(135deg, #a855f7, #9333ea); color:white; font-weight:700;">
+                                🤝 View 9 Joint Collaborations →
+                            </a>
+                        {% elif person.username in ('Lan Wangji', 'Wei Wuxian') %}
+                            <a class="nav-button signup-button"
+                               href="{{ url_for('forum', tag='lan-wei-collab') }}"
+                               style="padding:6px 14px; font-size:0.82rem; background: linear-gradient(135deg, #3b82f6, #2563eb); color:white; font-weight:700;">
+                                🤝 View 9 Joint Collaborations →
                             </a>
                         {% endif %}
                         <a class="nav-button"
