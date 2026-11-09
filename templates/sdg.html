@@ -72,13 +72,48 @@
             </ul>
         </section>
 
-        <section class="community-preview">
-            <h2>💬 Community discussions</h2>
-            <p>Have a question or a new idea about {{ sdg.name }}?</p>
-            <p class="muted">
-                Community posting and commenting will be available
-                in a later development phase.
-            </p>
+        <section class="community-preview" style="background: white; border-radius: 16px; padding: 26px 28px; margin: 30px 0; border: 1.5px solid #d1fae5; box-shadow: 0 4px 18px rgba(16,185,129,0.08);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
+                <h2 style="margin: 0; color: #065f46; font-size: 1.3rem; display: flex; align-items: center; gap: 8px;">
+                    💬 Community Discussions & Projects
+                </h2>
+                <a class="nav-button signup-button" href="{{ url_for('forum', sdg=sdg.id) }}">
+                    View All on Forum →
+                </a>
+            </div>
+
+            {% if related_posts %}
+                <p style="color: #4b5563; font-size: 0.95rem; margin-bottom: 16px;">
+                    Active student proposals and discussions aligned with <strong>{{ sdg.name }}</strong>:
+                </p>
+                <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+                    {% for post in related_posts %}
+                        <a href="{{ url_for('post_detail', post_id=post.id) }}"
+                           style="display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; text-decoration: none; color: inherit; transition: background 0.2s;">
+                            <div>
+                                <strong style="color: #111827; font-size: 0.98rem;">{{ post.title }}</strong>
+                                <span style="font-size: 0.82rem; color: #6b7280; margin-left: 10px;">by @{{ post.username }}</span>
+                            </div>
+                            <span style="font-size: 0.82rem; background: #ecfdf5; color: #047857; font-weight: 700; padding: 4px 10px; border-radius: 999px;">
+                                💬 {{ post.comment_count }} comment{{ 's' if post.comment_count != 1 else '' }}
+                            </span>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p style="color: #4b5563; font-size: 0.95rem; margin-bottom: 18px;">
+                    Have an idea or solution addressing <strong>{{ sdg.name }}</strong>? Share your proposal with the community and collaborate with peers!
+                </p>
+            {% endif %}
+
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                <a class="nav-button signup-button" href="{{ url_for('forum', prefill_sdg=sdg.id) }}#share-idea">
+                    ✍️ Start a Discussion for SDG {{ sdg.id }} →
+                </a>
+                <a class="nav-button" href="{{ url_for('detect_sdg_page') }}" style="background: #e6f7ef; border: 1.5px solid #10b981; color: #047857; font-weight: 700;">
+                    🤖 Run AI Problem Analysis for this Goal →
+                </a>
+            </div>
         </section>
 
         <a class="primary-button" href="/">← Explore other goals</a>

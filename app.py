@@ -1398,10 +1398,24 @@ def sdg_page(sdg_id):
     if sdg is None:
         abort(404)
 
+    db = get_db()
+    related_posts = db.execute("""
+        SELECT posts.id, posts.title, posts.created_at, users.username,
+               COUNT(comments.id) AS comment_count
+        FROM posts
+        JOIN users ON posts.user_id = users.id
+        LEFT JOIN comments ON comments.post_id = posts.id
+        WHERE posts.sdg_id = ?
+        GROUP BY posts.id
+        ORDER BY posts.created_at DESC
+        LIMIT 5
+    """, (sdg_id,)).fetchall()
+
     page_data = {**sdg, **sdg_details[sdg_id]}
     return render_template(
         "sdg.html",
         sdg=page_data,
+        related_posts=related_posts,
         username=session.get("username")
     )
 
