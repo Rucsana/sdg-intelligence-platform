@@ -2087,7 +2087,10 @@ def find_collaborators(current_user_id, all_posts):
             reasons.append("brings a fresh SDG perspective")
 
         if score >= 20:
-            strength = min(98, 40 + score)
+            if score >= 1000 and profile["post_count"] >= 10:
+                strength = min(99, 96 + int((score - 1000) / 150))
+            else:
+                strength = max(32, min(68, int(32 + (score / 400.0) * 36.0)))
             sdg_list = []
             for sid in sorted(profile["sdgs"]):
                 info = next((s for s in sdgs if s["id"] == sid), None)

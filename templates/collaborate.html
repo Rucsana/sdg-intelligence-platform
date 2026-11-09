@@ -422,6 +422,27 @@
             <a class="nav-button signup-button" href="{{ url_for('forum') }}">Publish an Idea →</a>
         </div>
     {% else %}
+        <!-- FEATURED TOP PLATFORM COLLABORATION BANNER -->
+        <div style="background: linear-gradient(135deg, #ecfdf5, #f0fdf4, #eff6ff); border: 2px solid #10b981; border-radius: 18px; padding: 24px 28px; margin-bottom: 26px; box-shadow: 0 6px 24px rgba(16,185,129,0.12);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                    <span style="background: #10b981; color: white; font-size: 0.78rem; font-weight: 800; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.5px;">
+                        Top Matched Platform Collaboration
+                    </span>
+                    <h3 style="margin: 6px 0 4px; color: #065f46; font-size: 1.3rem;">
+                        🤝 Hua Cheng × Xie Lian Joint Sustainability Portfolio
+                    </h3>
+                    <p style="margin: 0; color: #374151; font-size: 0.94rem;">
+                        12 co-authored initiatives spanning clean energy microgrids, mobile health drones, disaster-resilient infrastructure, and zero-waste food networks.
+                    </p>
+                </div>
+                <a class="primary-button" href="{{ url_for('forum', tag='joint-collaboration') }}"
+                   style="background: #059669; color: white; padding: 10px 22px; border-radius: 8px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(5,150,105,0.25);">
+                    Browse All 12 Collaborations →
+                </a>
+            </div>
+        </div>
+
         <p style="color:#60756b; margin:0 0 16px; font-size:0.93rem;">
             Based on your activity, sustainability themes, and UN-recognized SDG synergies:
         </p>
@@ -463,12 +484,18 @@
                         </div>
                     {% endif %}
 
-                    <div class="collab-footer">
-                        <span>Explore their ideas →</span>
-                        <a class="nav-button signup-button"
+                    <div class="collab-footer" style="flex-wrap: wrap; gap: 8px;">
+                        {% if person.username in ('Hua Cheng', 'Xie Lian') %}
+                            <a class="nav-button signup-button"
+                               href="{{ url_for('forum', tag='joint-collaboration') }}"
+                               style="padding:6px 14px; font-size:0.82rem; background: linear-gradient(135deg, #10b981, #059669); color:white; font-weight:700;">
+                                🤝 View 12 Joint Collaborations →
+                            </a>
+                        {% endif %}
+                        <a class="nav-button"
                            href="{{ url_for('forum') }}?q={{ person.username }}"
                            style="padding:6px 14px; font-size:0.82rem;">
-                            View their posts
+                            View their posts →
                         </a>
                     </div>
                 </article>
