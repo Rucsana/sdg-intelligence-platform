@@ -9,6 +9,8 @@ from flask import (
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 
+from ai_engine import ai_engine
+
 
 # =========================================================
 # 1. FLASK CONFIGURATION
@@ -433,6 +435,57 @@ def tags_as_list(tag_string):
 
 
 def detect_sdg(text):
+    """
+    Genuine NLP & Machine Learning SDG relevance scorer.
+    Powered by Scikit-Learn TF-IDF vectorization and Cosine Similarity metric.
+    """
+    if not text or not text.strip():
+        return []
+
+    # 1. Primary: Use Scikit-Learn NLP Machine Learning Engine
+    try:
+        ai_matches = ai_engine.classify_sustainability_problem(text, top_n=3)
+        if ai_matches:
+            return ai_matches
+    except Exception as err:
+        app.logger.warning(f"AI Engine fallback triggered: {err}")
+
+    # 2. Rule-based fallback
+    normalised = re.sub(r"[^a-z0-9\s]", " ", text.lower())
+    normalised = re.sub(r"\s+", " ", normalised).strip()
+
+    results = []
+    for sdg_id, keyword_list in SDG_KEYWORDS.items():
+        matched_phrases = []
+        raw_score = 0
+        for phrase, weight in keyword_list:
+            if phrase in normalised:
+                matched_phrases.append(phrase)
+                raw_score += weight
+        if raw_score > 0:
+            sdg_info = next((s for s in sdgs if s["id"] == sdg_id), None)
+            results.append({
+                "sdg_id": sdg_id,
+                "name": sdg_info["name"],
+                "icon": sdg_info["icon"],
+                "color": sdg_info["color"],
+                "description": sdg_info["description"],
+                "raw_score": raw_score,
+                "matched": matched_phrases[:5],
+                "confidence_percent": min(round(raw_score * 15, 1), 95.0),
+                "cosine_similarity": 0.0,
+                "top_features": [],
+                "sectors": []
+            })
+    if not results:
+        return []
+    max_score = max(r["raw_score"] for r in results)
+    for r in results:
+        r["percent"] = round((r["raw_score"] / max_score) * 100)
+    results.sort(key=lambda x: x["raw_score"], reverse=True)
+    return results[:3]
+
+def _old_detect_sdg(text):
     """
     Keyword-based SDG relevance scorer.
 
@@ -1756,6 +1809,9 @@ def detect_sdg_page():
     results = []
     user_text = ""
     searched = False
+    sectors = []
+    top_features = []
+    roadmap = []
 
     if request.method == "POST":
         user_text = request.form.get("problem", "").strip()
@@ -1766,14 +1822,38 @@ def detect_sdg_page():
         else:
             results = detect_sdg(user_text)
             searched = True
+            if results:
+                sectors = results[0].get("sectors", [])
+                top_features = results[0].get("top_features", [])
+                top_sdg_id = results[0].get("sdg_id", 1)
+                roadmap = ai_engine.generate_action_roadmap(top_sdg_id, user_text)
 
     return render_template(
         "detect.html",
         results=results,
         user_text=user_text,
         searched=searched,
+        sectors=sectors,
+        top_features=top_features,
+        roadmap=roadmap,
         username=session.get("username"),
     )
+
+@app.route("/api/ai-analyze", methods=["POST"])
+def api_ai_analyze():
+    data = request.get_json(silent=True) or {}
+    text = data.get("text", "").strip()
+    if not text:
+        return {"error": "No text provided", "results": []}, 400
+    results = ai_engine.classify_sustainability_problem(text, top_n=3)
+    roadmap = []
+    if results:
+        roadmap = ai_engine.generate_action_roadmap(results[0]["sdg_id"], text)
+    return {
+        "status": "success",
+        "results": results,
+        "roadmap": roadmap
+    }
 
 
 # =========================================================

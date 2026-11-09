@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SDG Problem Detector | SDG Intelligence</title>
+    <title>AI SDG Problem Detector | SDG Intelligence</title>
     <link rel="stylesheet"
           href="{{ url_for('static', filename='style.css') }}">
     <style>
@@ -60,19 +60,21 @@
             align-items: center;
             gap: 8px;
             margin-top: 14px;
-            padding: 8px 16px;
+            padding: 8px 18px;
             border-radius: 999px;
-            background: rgba(255,255,255,0.7);
-            border: 1px solid rgba(23,107,77,0.2);
-            font-size: 0.82rem;
-            color: #40574b;
+            background: rgba(255,255,255,0.9);
+            border: 1.5px solid #10b981;
+            font-size: 0.85rem;
+            color: #065f46;
+            font-weight: 600;
             position: relative;
             z-index: 1;
+            box-shadow: 0 4px 12px rgba(16,185,129,0.12);
         }
 
         /* ── Input card ── */
         .detect-container {
-            width: min(100% - 32px, 760px);
+            width: min(100% - 32px, 800px);
             margin: 0 auto;
             padding: 40px 0 80px;
         }
@@ -96,147 +98,162 @@
             resize: vertical;
             transition: border-color 0.18s, box-shadow 0.18s;
             background: #fafcfb;
+            box-sizing: border-box;
         }
         .detect-form-card textarea:focus {
             outline: none;
-            border-color: #5ba982;
-            box-shadow: 0 0 0 3px rgba(91,169,130,0.18);
+            border-color: #176b4d;
+            box-shadow: 0 0 0 3px rgba(23,107,77,0.15);
+            background: #fff;
+        }
+        .form-hint {
+            font-size: 0.82rem;
+            color: #60756b;
         }
         .detect-actions {
             display: flex;
             align-items: center;
-            gap: 14px;
-            margin-top: 16px;
+            gap: 12px;
+            margin-top: 20px;
             flex-wrap: wrap;
         }
 
-        /* ── Results section ── */
+        /* ── Results cards ── */
         .results-section {
             margin-top: 36px;
+            animation: cardRise 0.5s ease both;
         }
         .results-section h2 {
-            margin-bottom: 22px;
-            font-size: 1.5rem;
+            font-size: 1.4rem;
+            margin-bottom: 20px;
+            color: #0d3826;
         }
         .result-card {
             background: white;
             border: 1px solid #e0e9e3;
-            border-left: 6px solid var(--sdg-color);
+            border-left: 6px solid var(--sdg-color, #176b4d);
             border-radius: 16px;
             padding: 24px;
-            margin-bottom: 18px;
-            box-shadow: 0 6px 22px rgba(23,107,77,0.07);
-            animation: cardRise 0.45s ease both;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+            transition: transform 0.2s, box-shadow 0.2s;
         }
-        .result-card:nth-child(2) { animation-delay: 0.08s; }
-        .result-card:nth-child(3) { animation-delay: 0.16s; }
-
+        .result-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+        }
         .result-header {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
             flex-wrap: wrap;
             margin-bottom: 14px;
         }
         .result-badge {
+            background: var(--sdg-color, #176b4d);
+            color: white;
+            font-weight: 700;
+            font-size: 0.85rem;
+            padding: 4px 12px;
+            border-radius: 999px;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            padding: 6px 14px;
-            border-radius: 999px;
-            background: var(--sdg-color);
-            color: white;
-            font-size: 0.85rem;
-            font-weight: 800;
-            letter-spacing: 0.3px;
+            gap: 6px;
         }
         .result-name {
-            font-size: 1.2rem;
-            font-weight: 800;
-            color: #18352e;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #1a2e26;
+            flex: 1;
         }
         .result-rank {
-            margin-left: auto;
             font-size: 0.82rem;
             font-weight: 700;
-            color: #60756b;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #eef6f1;
+            color: #176b4d;
         }
         .match-bar-wrapper {
-            background: #eef5f1;
-            border-radius: 999px;
+            background: #e9f2ec;
             height: 10px;
+            border-radius: 999px;
             overflow: hidden;
-            margin-bottom: 14px;
+            margin-bottom: 8px;
         }
         .match-bar {
             height: 100%;
+            background: var(--sdg-color, #176b4d);
             border-radius: 999px;
-            background: var(--sdg-color);
-            animation: barGrow 0.7s ease both;
-            animation-delay: 0.2s;
-        }
-        @keyframes barGrow {
-            from { width: 0 !important; }
+            transition: width 0.8s ease;
         }
         .match-percent {
             font-size: 0.82rem;
-            font-weight: 700;
             color: #60756b;
-            margin-bottom: 12px;
+            font-weight: 600;
+            margin: 0 0 12px;
+            display: flex;
+            justify-content: space-between;
         }
         .result-description {
-            color: #526b61;
-            font-size: 0.95rem;
-            margin-bottom: 14px;
+            color: #40574b;
             line-height: 1.6;
+            margin: 0 0 16px;
+            font-size: 0.95rem;
         }
         .matched-keywords {
             display: flex;
             flex-wrap: wrap;
-            gap: 7px;
-            margin-bottom: 16px;
+            gap: 8px;
+            margin-bottom: 20px;
         }
         .keyword-chip {
+            background: #f0f7f3;
+            border: 1px solid #c8e0d2;
+            color: #176b4d;
+            font-size: 0.8rem;
+            font-weight: 600;
             padding: 3px 10px;
             border-radius: 999px;
-            border: 1.5px solid var(--sdg-color);
-            color: var(--sdg-color);
-            font-size: 0.8rem;
-            font-weight: 700;
         }
         .result-links {
             display: flex;
             gap: 10px;
             flex-wrap: wrap;
         }
-
-        /* ── No-match state ── */
         .no-match-card {
             background: white;
-            border: 1px solid #e0e9e3;
-            border-radius: 18px;
+            border: 1px dashed #c0d8ca;
+            border-radius: 16px;
             padding: 40px 24px;
             text-align: center;
-            box-shadow: 0 6px 22px rgba(23,107,77,0.07);
-            animation: cardRise 0.5s ease both;
         }
-        .no-match-card span {
-            font-size: 2.8rem;
-            display: block;
-            margin-bottom: 10px;
+        .no-match-card span { font-size: 2.8rem; display: block; margin-bottom: 12px; }
+        .no-match-card h3 { margin: 0 0 8px; color: #1a2e26; }
+        .no-match-card p { color: #60756b; max-width: 480px; margin: 0 auto 12px; }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
         }
-        .no-match-card p { color: #60756b; line-height: 1.7; }
+        @keyframes cardRise {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
     </style>
 </head>
 <body>
 
-<nav class="navbar">
-    <a class="brand" href="/">🌍 SDG Intelligence</a>
-
-    <div class="nav-account">
-        <a class="nav-button" href="/">Home</a>
-        <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
-        <a class="nav-button signup-button" href="{{ url_for('detect_sdg_page') }}">Detector</a>
+<!-- NAVIGATION BAR -->
+<nav class="top-nav">
+    <div class="nav-brand">
+        <a href="{{ url_for('home') }}">🌱 SDG Intelligence</a>
+    </div>
+    <div class="nav-links">
+        <a class="nav-button" href="{{ url_for('home') }}">Home</a>
+        <a class="nav-button" href="{{ url_for('forum') }}">Community Forum</a>
+        <a class="nav-button active" href="{{ url_for('detect_sdg_page') }}">AI Detector</a>
         <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
         <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
         <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
@@ -257,23 +274,22 @@
 
 <!-- HERO -->
 <header class="detect-hero">
-    <p class="eyebrow">AI-ENABLED FEATURE</p>
-    <h1>🔍 SDG Problem Detector</h1>
+    <p class="eyebrow">AI-POWERED NLP ENGINE</p>
+    <h1>🔍 SDG Intelligence & Problem Detector</h1>
     <p>
-        Describe a sustainability problem or idea in your own words.
-        The system will analyse your text and suggest the most relevant
-        UN Sustainable Development Goals.
+        Describe any sustainability challenge or idea in plain English.
+        Our Machine Learning Natural Language Processing engine analyzes semantic vectors
+        and classifies matching UN Sustainable Development Goals, sectors, and roadmaps.
     </p>
     <span class="disclaimer">
-        ℹ️ This tool uses keyword analysis, not a generative AI.
-        Results are ranked suggestions, not definitive answers.
+        ⚡ Powered by Scikit-Learn TF-IDF Semantic Vector Space Model & Cosine Similarity
     </span>
 </header>
 
 <!-- FLASH MESSAGES -->
 {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, message in messages %}
-        <div style="width:min(100% - 32px, 760px); margin:20px auto 0;">
+        <div style="width:min(100% - 32px, 800px); margin:20px auto 0;">
             <div class="notice {{ category }}">{{ message }}</div>
         </div>
     {% endfor %}
@@ -283,10 +299,10 @@
 
     <!-- INPUT FORM -->
     <div class="detect-form-card">
-        <h2>Describe your problem or idea</h2>
+        <h2>Describe your sustainability challenge or idea</h2>
         <p style="color:#60756b; margin-top:0; margin-bottom:16px;">
-            Write a sentence or two. For example:
-            <em>"Children in our town can't afford school supplies and many drop out before finishing secondary school."</em>
+            Write a sentence or problem statement. For example:
+            <em>"We need affordable solar-powered drip irrigation for smallholder rural farmers facing prolonged drought."</em>
         </p>
 
         <form method="POST" action="{{ url_for('detect_sdg_page') }}">
@@ -294,24 +310,23 @@
                 name="problem"
                 rows="5"
                 maxlength="2000"
-                placeholder="Describe a sustainability problem, idea, or challenge..."
+                placeholder="Describe a sustainability challenge, environmental solution, or community proposal..."
                 required
             >{{ user_text }}</textarea>
 
             <p class="form-hint" style="margin-top:6px;">
-                Maximum 2000 characters.
-                The more specific your description, the more accurate the suggestions.
+                Maximum 2000 characters. The NLP engine extracts n-grams and computes cosine similarity against all 17 UN Goals.
             </p>
 
             <div class="detect-actions">
                 <button class="primary-button" type="submit"
-                        style="margin-top:0; border:none; cursor:pointer;">
-                    Analyse my problem →
+                        style="margin-top:0; border:none; cursor:pointer; background: #176b4d; color: white; padding: 12px 24px; border-radius: 8px; font-weight: 700;">
+                    🤖 Run AI Semantic Analysis →
                 </button>
 
                 {% if searched %}
                     <a class="nav-button" href="{{ url_for('detect_sdg_page') }}">
-                        Start again
+                        Reset & Try Another
                     </a>
                 {% endif %}
             </div>
@@ -321,15 +336,45 @@
     <!-- RESULTS -->
     {% if searched %}
         <section class="results-section">
-            <h2>
-                {% if results %}
-                    🎯 Top {{ results|length }} matching SDG{{ 's' if results|length > 1 else '' }}
-                {% else %}
-                    No strong matches found
-                {% endif %}
-            </h2>
 
             {% if results %}
+                <!-- 1. IDENTIFIED SECTORS -->
+                {% if sectors %}
+                <div style="background: white; border-radius: 16px; padding: 22px 24px; margin-bottom: 22px; border: 1.5px solid #d1fae5; box-shadow: 0 4px 18px rgba(16,185,129,0.08);">
+                    <h3 style="margin: 0 0 10px; font-size: 1.05rem; color: #065f46; display: flex; align-items: center; gap: 8px;">
+                        🏷️ Predicted Sustainability Sectors (Multi-Label NLP)
+                    </h3>
+                    <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                        {% for sec in sectors %}
+                            <span style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; padding: 6px 14px; border-radius: 999px; font-size: 0.88rem; font-weight: 600;">
+                                {{ sec.sector }} · <strong>{{ sec.confidence }}%</strong>
+                            </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- 2. EXPLAINABLE AI (XAI) TOP TF-IDF FEATURES -->
+                {% if top_features %}
+                <div style="background: white; border-radius: 16px; padding: 22px 24px; margin-bottom: 24px; border: 1.5px solid #e0e7ff; box-shadow: 0 4px 18px rgba(99,102,241,0.06);">
+                    <h3 style="margin: 0 0 6px; font-size: 1.05rem; color: #3730a3; display: flex; align-items: center; gap: 8px;">
+                        🧠 Explainable AI (XAI): Top Semantic Feature Drivers
+                    </h3>
+                    <p style="margin: 0 0 12px; font-size: 0.84rem; color: #4338ca;">
+                        Mathematical TF-IDF weights that influenced the vector projection in N-dimensional space:
+                    </p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                        {% for feat in top_features %}
+                            <span style="background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3; padding: 4px 12px; border-radius: 6px; font-size: 0.85rem; font-family: monospace;">
+                                <strong>{{ feat.term }}</strong> (TF-IDF weight: {{ feat.weight }})
+                            </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <h2>🎯 Top {{ results|length }} Matching Sustainable Development Goals</h2>
+
                 {% for result in results %}
                     <div class="result-card"
                          style="--sdg-color: {{ result.color }}">
@@ -340,7 +385,7 @@
                             </span>
                             <span class="result-name">{{ result.name }}</span>
                             <span class="result-rank">
-                                {% if loop.first %}⭐ Best match{% elif loop.index == 2 %}2nd match{% else %}3rd match{% endif %}
+                                {% if loop.first %}⭐ Primary SDG Match{% elif loop.index == 2 %}🥈 Secondary Synergy{% else %}🥉 Tertiary Synergy{% endif %}
                             </span>
                         </div>
 
@@ -349,9 +394,10 @@
                             <div class="match-bar"
                                  style="width: {{ result.percent }}%"></div>
                         </div>
-                        <p class="match-percent">
-                            Relevance: {{ result.percent }}%
-                        </p>
+                        <div class="match-percent">
+                            <span>Relevance Index: <strong>{{ result.confidence_percent }}%</strong></span>
+                            <span>Cosine Similarity: <code>cos(θ) = {{ result.cosine_similarity }}</code></span>
+                        </div>
 
                         <p class="result-description">{{ result.description }}</p>
 
@@ -359,7 +405,7 @@
                         {% if result.matched %}
                             <p style="font-size:0.85rem; font-weight:700;
                                       color:#40574b; margin-bottom:8px;">
-                                Keywords detected:
+                                Target Keywords Activated:
                             </p>
                             <div class="matched-keywords">
                                 {% for kw in result.matched %}
@@ -371,20 +417,56 @@
                         <div class="result-links">
                             <a class="nav-button signup-button"
                                href="{{ url_for('sdg_page', sdg_id=result.sdg_id) }}">
-                                Explore SDG {{ result.sdg_id }} →
+                                Explore SDG {{ result.sdg_id }} Details →
                             </a>
                             <a class="nav-button"
                                href="{{ url_for('forum', sdg=result.sdg_id) }}">
-                                See related posts
+                                See Community Proposals for SDG {{ result.sdg_id }}
                             </a>
                         </div>
                     </div>
                 {% endfor %}
 
-                <p style="color:#60756b; font-size:0.88rem; margin-top:18px;">
-                    💡 <strong>Tip:</strong> A real problem often connects to multiple SDGs.
-                    Explore all three suggestions and consider sharing your idea on the forum!
-                </p>
+                <!-- 3. 5-STAGE ACTION ROADMAP GENERATED BY AI -->
+                {% if roadmap %}
+                <div style="background: white; border-radius: 20px; padding: 28px 30px; margin-top: 32px; border: 2px solid #86efac; box-shadow: 0 10px 30px rgba(22,101,52,0.08);">
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 8px;">
+                        <h3 style="margin: 0; color: #166534; font-size: 1.35rem; display: flex; align-items: center; gap: 10px;">
+                            📋 5-Stage Action Roadmap (Generated by AI)
+                        </h3>
+                        <span style="background: #dcfce7; color: #15803d; font-size: 0.82rem; font-weight: 700; padding: 4px 12px; border-radius: 999px;">
+                            Aligned with SDG {{ results[0].sdg_id }}
+                        </span>
+                    </div>
+                    <p style="color: #4b5563; font-size: 0.92rem; margin-bottom: 22px;">
+                        Structured milestone framework generated for your proposal:
+                    </p>
+                    <div style="display: flex; flex-direction: column; gap: 18px;">
+                        {% for stage in roadmap %}
+                            <div style="border-left: 4px solid #16a34a; padding-left: 18px; background: #fdfefe; padding-top: 6px; padding-bottom: 6px;">
+                                <h4 style="margin: 0 0 6px; color: #15803d; font-size: 1.02rem;">
+                                    {{ stage.title }}
+                                </h4>
+                                <p style="margin: 0 0 8px; color: #1f2937; font-size: 0.93rem; line-height: 1.5;">
+                                    {{ stage.milestone }}
+                                </p>
+                                <div style="display: flex; gap: 20px; font-size: 0.84rem; color: #4b5563; flex-wrap: wrap;">
+                                    <span>⏱️ <strong>Estimated Timeline:</strong> {{ stage.timeline }}</span>
+                                    <span>🎯 <strong>Measurable Metric:</strong> {{ stage.indicator }}</span>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div style="margin-top: 24px; pt-2; border-top: 1px solid #e5e7eb; display: flex; gap: 12px; flex-wrap: wrap; padding-top: 16px;">
+                        <a class="nav-button signup-button" href="{{ url_for('create_post') }}">
+                            ✍️ Post this Idea to the Community Forum →
+                        </a>
+                        <a class="nav-button" href="{{ url_for('cross_connections', sdg_a=results[0].sdg_id, sdg_b=results[1].sdg_id if results|length > 1 else 13) }}">
+                            🌐 Explore Cross-SDG Synergies
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
 
             {% else %}
                 <div class="no-match-card">
@@ -414,7 +496,6 @@
     <p>SDG Intelligence Platform · Ideas for a sustainable future</p>
 </footer>
 
-
 <script>
 (function() {
     if (localStorage.getItem('sdg-dark') === '1') {
@@ -433,12 +514,12 @@ document.addEventListener('DOMContentLoaded', function() {
             var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
             if (isDark) {
                 document.documentElement.removeAttribute('data-theme');
-                this.textContent = '🌙';
                 localStorage.setItem('sdg-dark', '0');
+                btn.textContent = '🌙';
             } else {
                 document.documentElement.setAttribute('data-theme', 'dark');
-                this.textContent = '☀️';
                 localStorage.setItem('sdg-dark', '1');
+                btn.textContent = '☀️';
             }
         });
     }
