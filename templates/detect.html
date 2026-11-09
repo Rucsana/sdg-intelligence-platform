@@ -458,7 +458,7 @@
                         {% endfor %}
                     </div>
                     <div style="margin-top: 24px; pt-2; border-top: 1px solid #e5e7eb; display: flex; gap: 12px; flex-wrap: wrap; padding-top: 16px;">
-                        <a class="nav-button signup-button" href="{{ url_for('create_post') }}">
+                        <a class="nav-button signup-button" href="{{ url_for('forum', prefill_sdg=results[0].sdg_id, prefill_title=user_text[:80], prefill_content=user_text, prefill_tags=results[0].matched|join(',')) }}#share-idea">
                             ✍️ Post this Idea to the Community Forum →
                         </a>
                         <a class="nav-button" href="{{ url_for('cross_connections', sdg_a=results[0].sdg_id, sdg_b=results[1].sdg_id if results|length > 1 else 13) }}">

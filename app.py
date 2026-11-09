@@ -1564,6 +1564,11 @@ def forum():
         item["tag_list"] = tags_as_list(item.get("tags", ""))
         post_items.append(item)
 
+    prefill_sdg = request.args.get("prefill_sdg", selected_sdg)
+    prefill_title = request.args.get("prefill_title", "")
+    prefill_content = request.args.get("prefill_content", "")
+    prefill_tags = request.args.get("prefill_tags", "")
+
     return render_template(
         "forum.html",
         posts=post_items,
@@ -1572,6 +1577,10 @@ def forum():
         selected_tag=selected_tag,
         search_query=search_query,
         sort_by=sort_by,
+        prefill_sdg=prefill_sdg,
+        prefill_title=prefill_title,
+        prefill_content=prefill_content,
+        prefill_tags=prefill_tags,
         username=session.get("username")
     )
 
@@ -1580,9 +1589,11 @@ def forum():
 # 12. CREATE A POST
 # =========================================================
 
-@app.route("/create-post", methods=["POST"])
+@app.route("/create-post", methods=["GET", "POST"])
 @login_required
 def create_post():
+    if request.method == "GET":
+        return redirect(url_for("forum"))
     title = request.form.get("title", "").strip()
     content = request.form.get("content", "").strip()
     sdg_id = request.form.get("sdg_id", type=int)

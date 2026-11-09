@@ -66,7 +66,7 @@
 
         <!-- CREATE A POST -->
         {% if username %}
-            <section class="post-form-card">
+            <section class="post-form-card" id="share-idea">
                 <h2>Share your idea</h2>
 
                 <form method="POST"
@@ -81,6 +81,7 @@
                         type="text"
                         maxlength="120"
                         placeholder="What would you like to discuss?"
+                        value="{{ prefill_title or '' }}"
                         required
                     >
 
@@ -91,7 +92,7 @@
 
                         {% for sdg in sdgs %}
                             <option value="{{ sdg.id }}"
-                                {% if selected_sdg|string == sdg.id|string %}
+                                {% if (prefill_sdg and prefill_sdg|string == sdg.id|string) or (selected_sdg and selected_sdg|string == sdg.id|string) %}
                                     selected
                                 {% endif %}>
                                 {{ sdg.icon }} SDG {{ sdg.id }}:
@@ -109,7 +110,7 @@
                         maxlength="5000"
                         placeholder="Describe the problem, your idea, or a possible solution..."
                         required
-                    ></textarea>
+                    >{{ prefill_content or '' }}</textarea>
 
                     <label for="tags">Tags (optional)</label>
 
@@ -119,6 +120,7 @@
                         name="tags"
                         maxlength="300"
                         placeholder="Sustainability, StudentInnovation, CleanEnergy"
+                        value="{{ prefill_tags or '' }}"
                     >
 
                     <p class="form-hint">
@@ -131,7 +133,7 @@
                 </form>
             </section>
         {% else %}
-            <section class="post-form-card">
+            <section class="post-form-card" id="share-idea">
                 <h2>Have an idea to share?</h2>
                 <p>Log in or create an account to publish a post.</p>
 
