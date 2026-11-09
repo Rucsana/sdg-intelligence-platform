@@ -15,7 +15,7 @@
 
     <div class="nav-account">
         <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
-        <a class="nav-button" href="{{ url_for('detect_sdg_page') }}">Detector</a>
+        <a class="nav-button" href="{{ url_for('detect_sdg_page') }}" style="background:#e6f7ef; border:1.5px solid #10b981; font-weight:700; color:#047857;">🤖 AI Detector</a>
         <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
         <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
         <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
@@ -52,7 +52,7 @@
     </a>
     <a class="nav-button" href="{{ url_for('detect_sdg_page') }}"
        style="background:white; border-color:#176b4d; color:#176b4d;">
-        🔍 Try SDG Problem Detector →
+        🤖 Try AI SDG Problem Detector →
     </a>
     <a class="nav-button" href="{{ url_for('cross_connections') }}"
        style="background:white; border-color:#025078; color:#025078;">
@@ -63,6 +63,23 @@
         ⚡ Idea-to-Action Generator →
     </a>
     <a class="nav-button" href="{{ url_for('impact_dashboard') }}" style="background:white; border-color:#059669; color:#059669;">📊 Impact Dashboard →</a>
+    </div>
+
+    <!-- AI SPOTLIGHT BANNER -->
+    <div style="max-width: 860px; margin: 32px auto 10px; padding: 24px 28px; background: linear-gradient(135deg, #ecfdf5, #f0fdf4, #eff6ff); border: 2px solid #10b981; border-radius: 18px; box-shadow: 0 8px 24px rgba(16,185,129,0.12); text-align: center;">
+        <span style="background: #10b981; color: white; font-size: 0.78rem; font-weight: 800; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.6px; display: inline-block; margin-bottom: 8px;">
+            🤖 FEATURED AI CAPABILITY
+        </span>
+        <h3 style="margin: 4px 0 8px; color: #065f46; font-size: 1.35rem; font-weight: 800;">
+            AI Sustainability Intelligence & Problem Detector
+        </h3>
+        <p style="margin: 0 auto 16px; color: #374151; font-size: 0.96rem; max-width: 650px; line-height: 1.6;">
+            Powered by <strong>Scikit-Learn TF-IDF & Cosine Similarity NLP Engine</strong>. Submit any real-world challenge in plain English to automatically classify relevant UN SDGs, predict industrial sectors, extract semantic keywords, and generate 5-stage action roadmaps.
+        </p>
+        <a class="primary-button" href="{{ url_for('detect_sdg_page') }}"
+           style="display: inline-block; background: #059669; color: white; padding: 12px 28px; border-radius: 10px; font-weight: 700; text-decoration: none; box-shadow: 0 4px 12px rgba(5,150,105,0.25);">
+            Launch AI Problem Detector →
+        </a>
     </div>
 
     <main class="container" id="goals">
