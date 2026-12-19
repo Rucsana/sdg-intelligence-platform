@@ -3012,6 +3012,8 @@ def moderator_dashboard():
         "total_users": db.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"],
     }
 
+    mod_reset_info = session.pop("mod_reset_info", None)
+
     return render_template(
         "moderator.html",
         pending_reports=pending_reports,
@@ -3019,6 +3021,7 @@ def moderator_dashboard():
         recent_posts=recent_posts,
         community_users=community_users,
         mod_user=mod_user,
+        mod_reset_info=mod_reset_info,
         stats=stats,
         sdgs=sdgs,
         username=session.get("username"),
@@ -3132,6 +3135,115 @@ def moderator_update_email():
     except DB_INTEGRITY_ERRORS:
         db.rollback()
         flash("That email address is already linked to another account.", "error")
+    return redirect(url_for("moderator_dashboard"))
+
+
+@app.route("/moderator/update-password", methods=["POST"])
+@moderator_required
+def moderator_update_password():
+    new_password = request.form.get("new_password", "")
+    confirm_password = request.form.get("confirm_password", "")
+
+    if len(new_password) < 8:
+        flash("New Moderator password must contain at least 8 characters.", "error")
+        return redirect(url_for("moderator_dashboard"))
+    if new_password != confirm_password:
+        flash("Moderator passwords do not match.", "error")
+        return redirect(url_for("moderator_dashboard"))
+
+    db = get_db()
+    db.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        (generate_password_hash(new_password), session["user_id"])
+    )
+    db.execute(
+        "UPDATE password_reset_tokens SET used = 1 WHERE user_id = ?",
+        (session["user_id"],)
+    )
+    db.commit()
+    flash("Moderator password updated successfully! Remember to also update MODERATOR_PASSWORD in Render Environment if you ever re-seed.", "success")
+    return redirect(url_for("moderator_dashboard"))
+
+
+@app.route("/moderator/users/<int:user_id>/update-email", methods=["POST"])
+@moderator_required
+def moderator_update_user_email(user_id):
+    new_email = request.form.get("email", "").strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", new_email):
+        flash("Please enter a valid email address.", "error")
+        return redirect(url_for("moderator_dashboard"))
+
+    db = get_db()
+    target = db.execute("SELECT id, username FROM users WHERE id = ?", (user_id,)).fetchone()
+    if target is None:
+        abort(404)
+
+    try:
+        db.execute("UPDATE users SET email = ? WHERE id = ?", (new_email, user_id))
+        db.commit()
+        flash(f"Updated email for {target['username']} to {new_email}.", "success")
+    except DB_INTEGRITY_ERRORS:
+        db.rollback()
+        flash("That email address is already linked to another account.", "error")
+    return redirect(url_for("moderator_dashboard"))
+
+
+@app.route("/moderator/users/<int:user_id>/reset-password", methods=["POST"])
+@moderator_required
+def moderator_reset_user_password(user_id):
+    new_password = request.form.get("new_password", "")
+    if len(new_password) < 8:
+        flash("Password must contain at least 8 characters.", "error")
+        return redirect(url_for("moderator_dashboard"))
+
+    db = get_db()
+    target = db.execute("SELECT id, username FROM users WHERE id = ?", (user_id,)).fetchone()
+    if target is None:
+        abort(404)
+
+    db.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        (generate_password_hash(new_password), user_id)
+    )
+    db.execute(
+        "UPDATE password_reset_tokens SET used = 1 WHERE user_id = ?",
+        (user_id,)
+    )
+    db.commit()
+    flash(f"Password for {target['username']} has been updated!", "success")
+    return redirect(url_for("moderator_dashboard"))
+
+
+@app.route("/moderator/users/<int:user_id>/reset-link", methods=["POST"])
+@moderator_required
+def moderator_generate_reset_link(user_id):
+    db = get_db()
+    target = db.execute("SELECT id, username, email FROM users WHERE id = ?", (user_id,)).fetchone()
+    if target is None:
+        abort(404)
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hash_reset_token(raw_token)
+    expires_at = (
+        datetime.now(timezone.utc) + timedelta(minutes=RESET_TOKEN_EXPIRY_MINUTES)
+    ).isoformat()
+
+    db.execute(
+        "UPDATE password_reset_tokens SET used = 1 WHERE user_id = ? AND used = 0",
+        (user_id,)
+    )
+    db.execute(
+        "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)",
+        (user_id, token_hash, expires_at)
+    )
+    db.commit()
+
+    session["mod_reset_info"] = {
+        "username": target["username"],
+        "url": build_reset_url(raw_token),
+        "expires": RESET_TOKEN_EXPIRY_MINUTES,
+    }
+    flash(f"Generated a one-time reset link for {target['username']} (shown below).", "success")
     return redirect(url_for("moderator_dashboard"))
 
 

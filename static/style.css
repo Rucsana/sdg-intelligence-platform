@@ -2212,3 +2212,57 @@ footer {
         padding: 16px;
     }
 }
+
+
+/* Moderator inline user management */
+.mod-email-form input[type="password"] {
+    flex: 1 1 200px;
+    padding: 10px 12px;
+    border: 1.5px solid #c8ddd0;
+    border-radius: 8px;
+    font: inherit;
+}
+
+.mod-user-manage {
+    min-width: 110px;
+}
+
+.mod-user-manage summary::-webkit-details-marker {
+    display: none;
+}
+
+.mod-user-panel {
+    margin-top: 8px;
+    padding: 10px;
+    background: #f4f9f6;
+    border: 1px solid #d7e7de;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 240px;
+}
+
+.mod-mini-form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mod-mini-form input {
+    padding: 7px 9px;
+    border: 1.5px solid #c8ddd0;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 0.85rem;
+}
+
+.mod-mini-form .nav-button {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+}
+
+[data-theme="dark"] .mod-user-panel {
+    background: #1c3024 !important;
+    border-color: #2b4736 !important;
+}

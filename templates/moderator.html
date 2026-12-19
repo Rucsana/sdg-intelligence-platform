@@ -166,16 +166,25 @@
             {% endif %}
         </section>
 
-        <!-- MODERATOR ACCOUNT EMAIL (FOR FORGOT PASSWORD) -->
+        <!-- MODERATOR ACCOUNT SECURITY (EMAIL & PASSWORD) -->
         <section class="mod-section post-form-card">
-            <h2>📧 Moderator Recovery Email</h2>
+            <h2>🔐 Moderator Account Security</h2>
             <p style="margin-top:0; color:#567066; font-size:0.93rem;">
-                Current email: <strong>{{ mod_user.email if mod_user else '' }}</strong>.
-                Update this to your personal email so <em>Forgot Password</em> reset links arrive in your inbox.
+                Current recovery email: <strong>{{ mod_user.email if mod_user else '' }}</strong>.
+                Update this to your real email so <em>Forgot Password</em> reset links arrive in your inbox.
             </p>
-            <form method="POST" action="{{ url_for('moderator_update_email') }}" class="mod-email-form">
+            <form method="POST" action="{{ url_for('moderator_update_email') }}" class="mod-email-form" style="margin-bottom: 18px;">
                 <input type="email" name="email" placeholder="your-real-email@gmail.com" value="{{ mod_user.email if mod_user else '' }}" required>
                 <button type="submit" class="nav-button signup-button">Save Email</button>
+            </form>
+
+            <hr style="border:none; border-top:1px solid #e5efe9; margin: 16px 0;">
+
+            <h3 style="margin:0 0 8px; font-size:1.02rem;">Change Moderator Password</h3>
+            <form method="POST" action="{{ url_for('moderator_update_password') }}" class="mod-email-form">
+                <input type="password" name="new_password" placeholder="New password (min 8 chars)" minlength="8" autocomplete="new-password" required>
+                <input type="password" name="confirm_password" placeholder="Confirm new password" minlength="8" autocomplete="new-password" required>
+                <button type="submit" class="nav-button signup-button">Update Password</button>
             </form>
         </section>
 
@@ -266,12 +275,27 @@
             </div>
         </section>
 
-        <!-- REGISTERED USERS OVERVIEW -->
+        <!-- REGISTERED USERS OVERVIEW & ACCOUNT RECOVERY -->
         <section class="mod-section post-form-card">
             <div class="mod-section-header">
-                <h2>👥 Registered Users</h2>
+                <h2>👥 Registered Users &amp; Account Recovery</h2>
                 <span class="count-pill">{{ community_users|length }}</span>
             </div>
+            <p style="margin-top:0; color:#567066; font-size:0.92rem;">
+                Need to recover an account with a demo/placeholder email (like <strong>Hua Cheng</strong>)?
+                Click <strong>Manage</strong> to update its email, generate a one-time reset link, or set a new password.
+            </p>
+
+            {% if mod_reset_info %}
+                <div class="notice info dev-reset-box" style="margin-bottom: 16px;">
+                    <strong>🔗 One-Time Reset Link for {{ mod_reset_info.username }}</strong>
+                    (expires in {{ mod_reset_info.expires }} minutes):<br>
+                    <a href="{{ mod_reset_info.url }}" style="word-break:break-all; font-weight:700; text-decoration:underline;">
+                        {{ mod_reset_info.url }}
+                    </a>
+                </div>
+            {% endif %}
+
             <div class="mod-table-wrap">
                 <table class="mod-table">
                     <thead>
@@ -280,7 +304,7 @@
                             <th>Email</th>
                             <th>Role</th>
                             <th>Posts</th>
-                            <th>Joined</th>
+                            <th>Manage Account</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -296,7 +320,24 @@
                                     {% endif %}
                                 </td>
                                 <td>{{ u.post_count }}</td>
-                                <td>{{ u.created_at }}</td>
+                                <td>
+                                    <details class="mod-user-manage">
+                                        <summary class="nav-button" style="padding:4px 10px; font-size:0.82rem; display:inline-block; cursor:pointer;">⚙️ Manage</summary>
+                                        <div class="mod-user-panel">
+                                            <form method="POST" action="{{ url_for('moderator_update_user_email', user_id=u.id) }}" class="mod-mini-form">
+                                                <input type="email" name="email" placeholder="New real email" value="{{ u.email }}" required>
+                                                <button type="submit" class="nav-button">Save Email</button>
+                                            </form>
+                                            <form method="POST" action="{{ url_for('moderator_reset_user_password', user_id=u.id) }}" class="mod-mini-form">
+                                                <input type="password" name="new_password" placeholder="New password (min 8)" minlength="8" autocomplete="new-password" required>
+                                                <button type="submit" class="nav-button signup-button">Set Password</button>
+                                            </form>
+                                            <form method="POST" action="{{ url_for('moderator_generate_reset_link', user_id=u.id) }}">
+                                                <button type="submit" class="nav-button" style="width:100%;">🔗 Generate Reset Link</button>
+                                            </form>
+                                        </div>
+                                    </details>
+                                </td>
                             </tr>
                         {% endfor %}
                     </tbody>
