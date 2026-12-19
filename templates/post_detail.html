@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#176b4d">
 
     <title>{{ post.title }} | SDG Intelligence</title>
 
@@ -15,6 +16,7 @@
     <nav class="navbar">
         <a class="brand" href="/">🌍 SDG Intelligence</a>
 
+        <button class="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
         <div class="nav-account">
             <a class="nav-button"
                href="{{ url_for('forum') }}">Community Forum</a>
@@ -26,6 +28,11 @@
                href="{{ url_for('action_generator_page') }}">Action Generator</a>
         <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
         <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+        {% if is_moderator %}
+            <a class="nav-button mod-nav-button" href="{{ url_for('moderator_dashboard') }}">
+                🛡️ Moderator{% if pending_report_count %} <span class="mod-badge">{{ pending_report_count }}</span>{% endif %}
+            </a>
+        {% endif %}
 
             {% if username %}
                 <span class="welcome-user">Hi, {{ username }}!</span>
@@ -93,6 +100,23 @@
         </article>
 
         
+{% if is_moderator and pending_reports_for_post %}
+    <section class="mod-post-alert">
+        <div class="mod-post-alert-head">
+            <strong>🛡️ Moderator Alert: {{ pending_reports_for_post|length }} pending report{{ 's' if pending_reports_for_post|length != 1 else '' }} on this post</strong>
+            <a class="nav-button signup-button" href="{{ url_for('moderator_dashboard') }}">Review in Moderator Dashboard →</a>
+        </div>
+        <ul>
+            {% for rep in pending_reports_for_post %}
+                <li>
+                    <strong>{{ rep.reason }}</strong> by @{{ rep.reporter_username }}
+                    {% if rep.details %}— "{{ rep.details }}"{% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endif %}
+
 {% if current_user_id == post.user_id %}
     <div class="post-owner-actions">
         <a class="nav-button"
@@ -108,6 +132,46 @@
                 🗑️ Delete Post
             </button>
         </form>
+    </div>
+{% elif username %}
+    <div class="post-report-bar">
+        {% if user_has_pending_report %}
+            <span class="mod-status-pill pending">
+                🚩 You reported this post · Waiting for moderator review
+            </span>
+        {% else %}
+            <details class="report-details-box">
+                <summary class="report-trigger-btn">🚩 Report this post</summary>
+                <form method="POST"
+                      action="{{ url_for('report_post', post_id=post.id) }}"
+                      class="report-form">
+                    <p class="report-hint">
+                        Reports are sent privately to the site moderator. The post will <strong>only be deleted if the moderator approves</strong> your report.
+                    </p>
+                    <label for="report-reason">Reason</label>
+                    <select id="report-reason" name="reason" required>
+                        <option value="">Select a reason...</option>
+                        {% for reason in report_reasons %}
+                            <option value="{{ reason }}">{{ reason }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="report-details">Additional details (optional)</label>
+                    <textarea id="report-details" name="details" rows="3" maxlength="500"
+                              placeholder="Briefly explain why this post should be reviewed..."></textarea>
+
+                    <button type="submit" class="report-submit-btn">
+                        Submit Report to Moderator
+                    </button>
+                </form>
+            </details>
+        {% endif %}
+    </div>
+{% else %}
+    <div class="post-report-bar">
+        <a class="report-login-link" href="{{ url_for('login') }}">
+            🚩 Log in to report this post
+        </a>
     </div>
 {% endif %}
 
@@ -346,5 +410,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+    <script src="{{ url_for('static', filename='ui.js') }}"></script>
 </body>
 </html>

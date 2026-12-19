@@ -1571,3 +1571,644 @@ footer {
 .dark-toggle:hover {
     transform: rotate(20deg) scale(1.1);
 }
+
+
+/* =====================================================
+   AUTH — FORGOT / RESET PASSWORD
+   ===================================================== */
+
+.auth-forgot-row {
+    display: flex;
+    justify-content: flex-end;
+    margin: -4px 0 14px;
+}
+
+.forgot-link {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #0d9488;
+    text-decoration: underline;
+}
+
+.forgot-link:hover {
+    color: #0f766e;
+}
+
+.dev-reset-box {
+    text-align: left;
+    line-height: 1.5;
+    word-break: break-word;
+}
+
+.dev-reset-box code {
+    background: rgba(15, 118, 110, 0.12);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.84rem;
+}
+
+/* =====================================================
+   MODERATOR NAV BUTTON & BADGE
+   ===================================================== */
+
+.mod-nav-button {
+    background: #fef2f2;
+    border-color: #ef4444;
+    color: #991b1b;
+    font-weight: 700;
+}
+
+.mod-nav-button:hover,
+.mod-nav-button.active {
+    background: #fee2e2;
+    border-color: #dc2626;
+}
+
+.mod-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    margin-left: 4px;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* =====================================================
+   POST REPORTING UI (POST DETAIL PAGE)
+   ===================================================== */
+
+.post-report-bar {
+    margin: 14px 0 22px;
+}
+
+.report-details-box {
+    display: inline-block;
+    width: 100%;
+    max-width: 560px;
+}
+
+.report-trigger-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1.5px solid #fca5a5;
+    border-radius: 8px;
+    background: #fff5f5;
+    color: #b91c1c;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.report-trigger-btn::-webkit-details-marker {
+    display: none;
+}
+
+.report-trigger-btn:hover {
+    background: #fee2e2;
+    border-color: #ef4444;
+}
+
+.report-form {
+    margin-top: 12px;
+    padding: 18px;
+    background: #ffffff;
+    border: 1.5px solid #fecaca;
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(185, 28, 28, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.report-hint {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #4b5563;
+}
+
+.report-form label {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.report-form select,
+.report-form textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #d1d5db;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+.report-submit-btn {
+    align-self: flex-start;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #dc2626;
+    color: #ffffff;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.report-submit-btn:hover {
+    background: #b91c1c;
+}
+
+.report-login-link {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #6b7280;
+    text-decoration: underline;
+}
+
+/* Moderator alert shown on a reported post's detail page */
+.mod-post-alert {
+    margin: 16px 0;
+    padding: 16px 20px;
+    background: #fef2f2;
+    border: 2px solid #ef4444;
+    border-radius: 12px;
+    color: #7f1d1d;
+}
+
+.mod-post-alert-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.mod-post-alert ul {
+    margin: 10px 0 0;
+    padding-left: 20px;
+    font-size: 0.92rem;
+}
+
+/* =====================================================
+   SITE MODERATOR DASHBOARD
+   ===================================================== */
+
+.mod-container {
+    max-width: 1120px;
+}
+
+.mod-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin: 20px 0 30px;
+}
+
+.mod-stat-card {
+    background: #ffffff;
+    border: 1.5px solid #d7e7de;
+    border-radius: 14px;
+    padding: 18px;
+    text-align: center;
+    box-shadow: 0 4px 16px rgba(23, 107, 77, 0.06);
+}
+
+.mod-stat-card.stat-pending {
+    border-color: #f59e0b;
+    background: #fffbeb;
+}
+
+.mod-stat-card.stat-approved {
+    border-color: #ef4444;
+    background: #fef2f2;
+}
+
+.mod-stat-card.stat-dismissed {
+    border-color: #10b981;
+    background: #ecfdf5;
+}
+
+.mod-stat-value {
+    display: block;
+    font-size: 2rem;
+    font-weight: 800;
+    color: #18352e;
+    line-height: 1.1;
+}
+
+.mod-stat-label {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #567066;
+}
+
+.mod-section {
+    margin-bottom: 28px;
+}
+
+.mod-section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.mod-section-header h2 {
+    margin: 0;
+}
+
+.mod-reports-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.mod-report-card {
+    background: #ffffff;
+    border: 1.5px solid #fecaca;
+    border-left: 6px solid #dc2626;
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+}
+
+.mod-report-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.mod-reason-badge {
+    background: #fee2e2;
+    color: #991b1b;
+    font-size: 0.82rem;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.mod-report-time {
+    font-size: 0.82rem;
+    color: #6b7280;
+}
+
+.mod-report-card h3 {
+    margin: 6px 0;
+    font-size: 1.2rem;
+}
+
+.mod-report-meta {
+    margin: 0 0 12px;
+    font-size: 0.9rem;
+    color: #4b5563;
+}
+
+.mod-reporter-details {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.92rem;
+    margin-bottom: 12px;
+}
+
+.mod-post-preview {
+    background: #f4f9f6;
+    border: 1px solid #d7e7de;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    font-size: 0.92rem;
+}
+
+.mod-post-preview p {
+    margin: 6px 0 8px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.mod-decision-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid #e5efe9;
+}
+
+.mod-decision-panel label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #374151;
+}
+
+.mod-note-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.92rem;
+    resize: vertical;
+}
+
+.mod-decision-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.mod-approve-btn {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    background: #dc2626;
+    color: #ffffff;
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.mod-approve-btn:hover {
+    background: #b91c1c;
+}
+
+.mod-dismiss-btn {
+    padding: 10px 18px;
+    border: 1.5px solid #10b981;
+    border-radius: 8px;
+    background: #ecfdf5;
+    color: #065f46;
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.mod-dismiss-btn:hover {
+    background: #d1fae5;
+}
+
+.mod-status-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.mod-status-pill.pending {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+}
+
+.mod-status-pill.approved {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.mod-status-pill.dismissed {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #6ee7b7;
+}
+
+.mod-status-pill.role-mod {
+    background: #ede9fe;
+    color: #5b21b6;
+    border: 1px solid #c4b5fd;
+}
+
+.mod-email-form {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.mod-email-form input[type="email"] {
+    flex: 1 1 260px;
+    padding: 10px 12px;
+    border: 1.5px solid #c8ddd0;
+    border-radius: 8px;
+    font: inherit;
+}
+
+.mod-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.mod-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    min-width: 620px;
+}
+
+.mod-table th,
+.mod-table td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e5efe9;
+    vertical-align: top;
+}
+
+.mod-table th {
+    background: #f0f7f3;
+    color: #18352e;
+    font-weight: 700;
+    font-size: 0.84rem;
+}
+
+[data-theme="dark"] .mod-stat-card,
+[data-theme="dark"] .mod-report-card,
+[data-theme="dark"] .report-form,
+[data-theme="dark"] .mod-post-preview,
+[data-theme="dark"] .mod-reporter-details {
+    background: #15241b !important;
+    border-color: #2c4a37 !important;
+    color: #e2f2e8 !important;
+}
+
+[data-theme="dark"] .mod-stat-value {
+    color: #e2f2e8 !important;
+}
+
+[data-theme="dark"] .mod-table th {
+    background: #1c3024 !important;
+    color: #e2f2e8 !important;
+}
+
+[data-theme="dark"] .mod-table td {
+    border-color: #274030 !important;
+    color: #cfe6d8 !important;
+}
+
+/* =====================================================
+   MOBILE NAVIGATION & PHONE RESPONSIVENESS
+   ===================================================== */
+
+.mobile-menu-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1.5px solid #c8ddd0;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #18352e;
+    font-size: 1.35rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+[data-theme="dark"] .mobile-menu-btn {
+    background: #15241b;
+    border-color: #2c4a37;
+    color: #e2f2e8;
+}
+
+@media (max-width: 960px) {
+    .navbar {
+        padding: 12px 4%;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .brand,
+    .nav-brand a {
+        font-size: 1.05rem;
+    }
+
+    .mobile-menu-btn {
+        display: inline-flex;
+        margin-left: auto;
+    }
+
+    .navbar .nav-account,
+    .navbar .nav-links {
+        display: none;
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 12px 0 4px;
+        border-top: 1px solid rgba(180, 220, 195, 0.55);
+    }
+
+    .navbar .nav-account.mobile-open,
+    .navbar .nav-links.mobile-open {
+        display: flex;
+    }
+
+    .navbar .nav-button,
+    .navbar form,
+    .navbar form button {
+        width: 100%;
+        text-align: center;
+    }
+
+    .welcome-user {
+        text-align: center;
+        padding: 4px 0;
+    }
+}
+
+@media (max-width: 640px) {
+    .hero {
+        padding: 56px 16px 48px;
+    }
+
+    .hero h1 {
+        font-size: 2rem;
+    }
+
+    .forum-entry {
+        padding: 0 14px;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .forum-entry .nav-button {
+        width: 100%;
+        text-align: center;
+    }
+
+    .auth-container {
+        padding: 20px 14px;
+    }
+
+    .auth-card {
+        padding: 24px 18px;
+    }
+
+    .forum-container,
+    .detail-container,
+    .container {
+        width: 100%;
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    /* Prevent iOS Safari zoom on input focus & ensure comfortable tap targets */
+    input,
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    .nav-button,
+    .primary-button,
+    .mod-approve-btn,
+    .mod-dismiss-btn,
+    .report-submit-btn,
+    .delete-button {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mod-decision-buttons,
+    .mod-decision-buttons form,
+    .mod-decision-buttons button,
+    .post-owner-actions,
+    .post-owner-actions a,
+    .post-owner-actions form,
+    .post-owner-actions button,
+    .report-submit-btn {
+        width: 100%;
+    }
+
+    .mod-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mod-report-card {
+        padding: 16px;
+    }
+}

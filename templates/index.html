@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#176b4d">
     <title>SDG Intelligence | Sustainable Future</title>
     <link rel="stylesheet"
           href="{{ url_for('static', filename='style.css') }}">
@@ -13,13 +14,20 @@
 <nav class="navbar">
     <a class="brand" href="/">🌍 SDG Intelligence</a>
 
-    <div class="nav-account">
+    <button class="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
+        <div class="nav-account">
         <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
         <a class="nav-button" href="{{ url_for('detect_sdg_page') }}" style="background:#e6f7ef; border:1.5px solid #10b981; font-weight:700; color:#047857;">🤖 AI Detector</a>
         <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
         <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
         <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
         <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+            {% if is_moderator %}
+                <a class="nav-button mod-nav-button" href="{{ url_for('moderator_dashboard') }}">
+                    🛡️ Moderator{% if pending_report_count %} <span class="mod-badge">{{ pending_report_count }}</span>{% endif %}
+                </a>
+            {% endif %}
 
         {% if username %}
             <span class="welcome-user">Hi, {{ username }}!</span>
@@ -37,6 +45,15 @@
 
 
     <header class="hero">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div style="max-width: 680px; margin: 0 auto 18px;">
+                    {% for category, message in messages %}
+                        <div class="notice {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
         <p class="eyebrow">THINK • SHARE • SUSTAIN</p>
         <h1>Ideas for a better world.</h1>
         <p>
@@ -142,5 +159,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+    <script src="{{ url_for('static', filename='ui.js') }}"></script>
 </body>
 </html>

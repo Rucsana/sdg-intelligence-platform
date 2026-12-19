@@ -1,12 +1,23 @@
+import hashlib
+import json
 import os
 import re
+import secrets
+import smtplib
 import sqlite3
+import ssl
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from functools import wraps
 
 from flask import (
     Flask, render_template, request, redirect,
     url_for, session, flash, g, abort
 )
+from markupsafe import escape
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from ai_engine import ai_engine
@@ -17,11 +28,37 @@ from ai_engine import ai_engine
 # =========================================================
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.secret_key = os.environ.get(
     "SECRET_KEY",
     "local-development-key-change-before-deployment"
 )
-DATABASE = os.path.join(app.root_path, "sdg_platform.db")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+if os.environ.get("RENDER") or os.environ.get("SESSION_COOKIE_SECURE") == "1":
+    app.config["SESSION_COOKIE_SECURE"] = True
+
+DATABASE = os.environ.get(
+    "DATABASE_PATH",
+    os.path.join(app.root_path, "sdg_platform.db")
+)
+_db_dir = os.path.dirname(os.path.abspath(DATABASE))
+if _db_dir and not os.path.exists(_db_dir):
+    os.makedirs(_db_dir, exist_ok=True)
+
+MODERATOR_USERNAME = os.environ.get("MODERATOR_USERNAME", "Moderator").strip() or "Moderator"
+MODERATOR_EMAIL = os.environ.get("MODERATOR_EMAIL", "moderator@sdgplatform.org").strip().lower()
+MODERATOR_PASSWORD = os.environ.get("MODERATOR_PASSWORD", "Moderator@2026")
+RESET_TOKEN_EXPIRY_MINUTES = int(os.environ.get("RESET_TOKEN_EXPIRY_MINUTES", "30"))
+
+REPORT_REASONS = [
+    "Spam or self-promotion",
+    "Harassment or hate speech",
+    "Misinformation",
+    "Off-topic / not SDG-related",
+    "Inappropriate content",
+    "Other",
+]
 
 
 # =========================================================
@@ -384,12 +421,79 @@ def init_db():
     if "tags" not in existing_columns:
         db.execute("ALTER TABLE posts ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
 
+    # Safe migration: add is_moderator flag to users table if needed.
+    user_columns = db.execute("PRAGMA table_info(users)").fetchall()
+    existing_user_columns = [column[1] for column in user_columns]
+    if "is_moderator" not in existing_user_columns:
+        db.execute("ALTER TABLE users ADD COLUMN is_moderator INTEGER NOT NULL DEFAULT 0")
+
+    # Password reset tokens (single-use, expiring, SHA-256 hashed)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS password_reset_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at TEXT NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+    """)
+
+    # Post moderation reports (posts are deleted ONLY when a moderator approves)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS post_reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            post_id INTEGER,
+            reporter_id INTEGER NOT NULL,
+            reason TEXT NOT NULL,
+            details TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pending',
+            reviewed_by INTEGER,
+            reviewed_at TEXT,
+            moderator_note TEXT NOT NULL DEFAULT '',
+            post_title_snapshot TEXT NOT NULL DEFAULT '',
+            post_author_snapshot TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (post_id) REFERENCES posts(id),
+            FOREIGN KEY (reporter_id) REFERENCES users(id),
+            FOREIGN KEY (reviewed_by) REFERENCES users(id)
+        )
+    """)
+
+    ensure_moderator_account(db)
+
     db.commit()
     db.close()
 
 
+def ensure_moderator_account(db):
+    """Ensure the dedicated site Moderator account exists with is_moderator = 1."""
+    existing = db.execute(
+        "SELECT id, email, is_moderator FROM users WHERE username = ?",
+        (MODERATOR_USERNAME,)
+    ).fetchone()
+
+    if existing is None:
+        email_to_use = MODERATOR_EMAIL
+        email_taken = db.execute(
+            "SELECT id FROM users WHERE email = ?",
+            (email_to_use,)
+        ).fetchone()
+        if email_taken is not None:
+            # Avoid crashing startup if env email already belongs to a regular account.
+            email_to_use = f"{MODERATOR_USERNAME.lower()}+mod@sdgplatform.org"
+        db.execute(
+            "INSERT INTO users (username, email, password_hash, is_moderator) VALUES (?, ?, ?, 1)",
+            (MODERATOR_USERNAME, email_to_use, generate_password_hash(MODERATOR_PASSWORD))
+        )
+    else:
+        if existing[2] != 1:
+            db.execute("UPDATE users SET is_moderator = 1 WHERE id = ?", (existing[0],))
+
+
 # =========================================================
-# 5. HELPERS AND LOGIN PROTECTION
+# 5. HELPERS, AUTH PROTECTION, EMAIL & MODERATION
 # =========================================================
 
 def login_required(view):
@@ -400,6 +504,184 @@ def login_required(view):
             return redirect(url_for("login"))
         return view(*args, **kwargs)
     return wrapped_view
+
+
+def is_current_user_moderator():
+    user_id = session.get("user_id")
+    if not user_id:
+        return False
+    row = get_db().execute(
+        "SELECT is_moderator FROM users WHERE id = ?",
+        (user_id,)
+    ).fetchone()
+    return bool(row and row["is_moderator"] == 1)
+
+
+def moderator_required(view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if "user_id" not in session:
+            flash("Please log in as the site moderator to access that page.", "info")
+            return redirect(url_for("login"))
+        if not is_current_user_moderator():
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapped_view
+
+
+@app.context_processor
+def inject_moderation_context():
+    mod_flag = False
+    pending_count = 0
+    if "user_id" in session:
+        try:
+            db = get_db()
+            row = db.execute(
+                "SELECT is_moderator FROM users WHERE id = ?",
+                (session["user_id"],)
+            ).fetchone()
+            if row and row["is_moderator"] == 1:
+                mod_flag = True
+                pending_count = db.execute(
+                    "SELECT COUNT(*) AS cnt FROM post_reports WHERE status = 'pending'"
+                ).fetchone()["cnt"]
+        except sqlite3.Error:
+            pass
+    return {
+        "is_moderator": mod_flag,
+        "pending_report_count": pending_count,
+    }
+
+
+def hash_reset_token(raw_token):
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def build_reset_url(raw_token):
+    base_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+    if base_url:
+        return f"{base_url}{url_for('reset_password', token=raw_token)}"
+    return url_for("reset_password", token=raw_token, _external=True)
+
+
+def send_password_reset_email(to_email, username, reset_url):
+    """
+    Send a password reset email using:
+      1) Resend HTTP API (if RESEND_API_KEY is set — recommended on Render free tier), or
+      2) SMTP (e.g. Gmail App Password, if SMTP_HOST or MAIL_USERNAME/MAIL_PASSWORD are set).
+    Returns (sent: bool, method_or_reason: str).
+    """
+    subject = "Reset Your Password — SDG Intelligence Platform"
+    text_body = (
+        f"Hi {username},\n\n"
+        f"We received a request to reset your password on the SDG Intelligence Platform.\n"
+        f"Click the link below to set a new password (valid for {RESET_TOKEN_EXPIRY_MINUTES} minutes):\n\n"
+        f"{reset_url}\n\n"
+        f"If you did not request a password reset, you can safely ignore this email.\n"
+    )
+    safe_username = escape(username)
+    safe_reset_url = escape(reset_url)
+    html_body = f"""
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #f0f7f3; border-radius: 14px;">
+      <div style="background: #ffffff; padding: 28px; border-radius: 12px; border: 1px solid #d1e7dc;">
+        <h2 style="margin: 0 0 12px; color: #176b4d;">🌍 SDG Intelligence Platform</h2>
+        <p style="color: #18352e; font-size: 15px;">Hi <strong>{safe_username}</strong>,</p>
+        <p style="color: #355248; font-size: 14px; line-height: 1.6;">
+          We received a request to reset your password. Click the button below to choose a new password.
+          This link expires in <strong>{RESET_TOKEN_EXPIRY_MINUTES} minutes</strong> and can only be used once.
+        </p>
+        <p style="text-align: center; margin: 26px 0;">
+          <a href="{safe_reset_url}" style="display: inline-block; background: #176b4d; color: #ffffff; padding: 12px 26px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 15px;">
+            Reset My Password
+          </a>
+        </p>
+        <p style="color: #567066; font-size: 12px; word-break: break-all;">
+          If the button doesn't work, copy and paste this link into your browser:<br>
+          <a href="{safe_reset_url}" style="color: #0d9488;">{safe_reset_url}</a>
+        </p>
+        <hr style="border: none; border-top: 1px solid #e5efe9; margin: 20px 0;">
+        <p style="color: #7a9389; font-size: 12px; margin: 0;">
+          If you did not request a password reset, you can safely ignore this email.
+        </p>
+      </div>
+    </div>
+    """
+
+    # 1. Resend HTTP API (best for Render free tier where outbound SMTP ports may be blocked)
+    resend_api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    if resend_api_key:
+        resend_from = os.environ.get("RESEND_FROM", "SDG Intelligence <onboarding@resend.dev>").strip()
+        payload = json.dumps({
+            "from": resend_from,
+            "to": [to_email],
+            "subject": subject,
+            "html": html_body,
+            "text": text_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {resend_api_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "SDG-Intelligence-Platform/1.0",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                if 200 <= resp.status < 300:
+                    return True, "resend"
+                app.logger.error("Resend API returned status %s", resp.status)
+                return False, "resend_error"
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            app.logger.error("Resend HTTP error %s: %s", exc.code, err_body)
+            return False, "resend_error"
+        except Exception as exc:
+            app.logger.error("Resend request failed: %s", exc)
+            return False, "resend_error"
+
+    # 2. SMTP (Gmail App Password or custom SMTP server)
+    mail_username = os.environ.get("MAIL_USERNAME", "").strip()
+    mail_password = os.environ.get("MAIL_PASSWORD", "").strip()
+    smtp_host = os.environ.get("SMTP_HOST", "").strip()
+    if not smtp_host and mail_username and mail_password:
+        smtp_host = "smtp.gmail.com"
+
+    if smtp_host and mail_username and mail_password:
+        smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+        use_ssl = os.environ.get("SMTP_USE_SSL", "0") == "1" or smtp_port == 465
+        mail_from = os.environ.get("MAIL_FROM", mail_username).strip()
+
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = mail_from
+        msg["To"] = to_email
+        msg.set_content(text_body)
+        msg.add_alternative(html_body, subtype="html")
+
+        try:
+            context = ssl.create_default_context()
+            if use_ssl:
+                with smtplib.SMTP_SSL(smtp_host, smtp_port, context=context, timeout=15) as server:
+                    server.login(mail_username, mail_password)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+                    server.ehlo()
+                    server.starttls(context=context)
+                    server.ehlo()
+                    server.login(mail_username, mail_password)
+                    server.send_message(msg)
+            return True, "smtp"
+        except Exception as exc:
+            app.logger.error("SMTP send failed: %s", exc)
+            return False, "smtp_error"
+
+    # 3. No email provider configured — log clearly for local development
+    print(f"\n[PASSWORD RESET LINK for {username} <{to_email}>]\n{reset_url}\n", flush=True)
+    return False, "not_configured"
 
 
 def clean_tags(raw_tags):
@@ -1485,10 +1767,145 @@ def login():
         session.clear()
         session["user_id"] = user["id"]
         session["username"] = user["username"]
+        session["is_moderator"] = bool(user["is_moderator"] == 1)
         flash("You are now logged in.", "success")
+        if user["is_moderator"] == 1:
+            return redirect(url_for("moderator_dashboard"))
         return redirect(url_for("home"))
 
     return render_template("login.html")
+
+
+# =========================================================
+# 9B. FORGOT PASSWORD & RESET PASSWORD
+# =========================================================
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    dev_reset_url = None
+
+    if request.method == "POST":
+        identifier = request.form.get("email", "").strip()
+        if not identifier:
+            flash("Please enter your registered email address or username.", "error")
+            return render_template("forgot_password.html")
+
+        db = get_db()
+        user = db.execute(
+            "SELECT id, username, email FROM users WHERE email = ? OR username = ?",
+            (identifier.lower(), identifier)
+        ).fetchone()
+
+        generic_msg = (
+            "If an account matches that email or username, we have sent a password reset link. "
+            f"Please check your inbox (and spam folder). The link expires in {RESET_TOKEN_EXPIRY_MINUTES} minutes."
+        )
+
+        if user is not None:
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = hash_reset_token(raw_token)
+            expires_at = (
+                datetime.now(timezone.utc) + timedelta(minutes=RESET_TOKEN_EXPIRY_MINUTES)
+            ).isoformat()
+
+            # Invalidate any earlier unused reset tokens for this user.
+            db.execute(
+                "UPDATE password_reset_tokens SET used = 1 WHERE user_id = ? AND used = 0",
+                (user["id"],)
+            )
+            db.execute(
+                "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)",
+                (user["id"], token_hash, expires_at)
+            )
+            db.commit()
+
+            reset_url = build_reset_url(raw_token)
+            sent, method = send_password_reset_email(user["email"], user["username"], reset_url)
+
+            if sent:
+                flash(generic_msg, "success")
+            elif method == "not_configured":
+                flash(generic_msg, "info")
+                # Show clickable link ONLY for local development (never on Render production).
+                allow_dev_link = (
+                    os.environ.get("DEV_SHOW_RESET_LINK") == "1"
+                    or not os.environ.get("RENDER")
+                )
+                if allow_dev_link:
+                    dev_reset_url = reset_url
+            else:
+                flash(
+                    "We tried to send a reset email, but the email service returned an error. "
+                    "Please verify the email settings on the server and try again.",
+                    "error"
+                )
+        else:
+            flash(generic_msg, "success")
+
+        return render_template("forgot_password.html", dev_reset_url=dev_reset_url)
+
+    return render_template("forgot_password.html", dev_reset_url=dev_reset_url)
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    token_hash = hash_reset_token(token)
+    db = get_db()
+    record = db.execute(
+        """
+        SELECT prt.id, prt.user_id, prt.expires_at, prt.used, u.username
+        FROM password_reset_tokens prt
+        JOIN users u ON u.id = prt.user_id
+        WHERE prt.token_hash = ?
+        """,
+        (token_hash,)
+    ).fetchone()
+
+    invalid = False
+    if record is None or record["used"] != 0:
+        invalid = True
+    else:
+        try:
+            expires_at = datetime.fromisoformat(record["expires_at"])
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) > expires_at:
+                invalid = True
+        except ValueError:
+            invalid = True
+
+    if invalid:
+        flash("This password reset link is invalid or has expired. Please request a new one.", "error")
+        return redirect(url_for("forgot_password"))
+
+    if request.method == "POST":
+        new_password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if len(new_password) < 8:
+            flash("New password must contain at least 8 characters.", "error")
+            return render_template("reset_password.html", token=token, reset_username=record["username"])
+
+        if new_password != confirm_password:
+            flash("Passwords do not match. Please try again.", "error")
+            return render_template("reset_password.html", token=token, reset_username=record["username"])
+
+        db.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (generate_password_hash(new_password), record["user_id"])
+        )
+        # Mark all reset tokens for this user as used.
+        db.execute(
+            "UPDATE password_reset_tokens SET used = 1 WHERE user_id = ?",
+            (record["user_id"],)
+        )
+        db.commit()
+
+        session.clear()
+        flash("Your password has been updated! You can now log in with your new password.", "success")
+        return redirect(url_for("login"))
+
+    return render_template("reset_password.html", token=token, reset_username=record["username"])
 
 
 # =========================================================
@@ -1571,11 +1988,20 @@ def forum():
         params
     ).fetchall()
 
-    # Attach a list form for convenient display in Jinja templates.
+    # Attach tag lists and (for moderator) pending report counts.
+    pending_counts_by_post = {}
+    if is_current_user_moderator():
+        rep_rows = db.execute(
+            "SELECT post_id, COUNT(*) AS cnt FROM post_reports WHERE status = 'pending' GROUP BY post_id"
+        ).fetchall()
+        for r in rep_rows:
+            pending_counts_by_post[r["post_id"]] = r["cnt"]
+
     post_items = []
     for post in posts:
         item = dict(post)
         item["tag_list"] = tags_as_list(item.get("tags", ""))
+        item["pending_report_count"] = pending_counts_by_post.get(item["id"], 0)
         post_items.append(item)
 
     prefill_sdg = request.args.get("prefill_sdg", selected_sdg)
@@ -1688,6 +2114,27 @@ def post_detail(post_id):
     other_posts = [dict(p) for p in other_posts_rows]
     cross_analysis = find_cross_sdg_connections(post_data, other_posts)
 
+    current_uid = session.get("user_id")
+    user_has_pending_report = False
+    pending_reports_for_post = []
+    if current_uid:
+        existing_rep = db.execute(
+            "SELECT id FROM post_reports WHERE post_id = ? AND reporter_id = ? AND status = 'pending'",
+            (post_id, current_uid)
+        ).fetchone()
+        user_has_pending_report = existing_rep is not None
+        if is_current_user_moderator():
+            pending_reports_for_post = db.execute(
+                """
+                SELECT pr.id, pr.reason, pr.details, pr.created_at, u.username AS reporter_username
+                FROM post_reports pr
+                JOIN users u ON u.id = pr.reporter_id
+                WHERE pr.post_id = ? AND pr.status = 'pending'
+                ORDER BY pr.created_at DESC
+                """,
+                (post_id,)
+            ).fetchall()
+
     return render_template(
         "post_detail.html",
         post=post_data,
@@ -1695,8 +2142,73 @@ def post_detail(post_id):
         sdg=sdg,
         cross_analysis=cross_analysis,
         username=session.get("username"),
-        current_user_id=session.get("user_id")
+        current_user_id=current_uid,
+        report_reasons=REPORT_REASONS,
+        user_has_pending_report=user_has_pending_report,
+        pending_reports_for_post=pending_reports_for_post,
     )
+
+
+# =========================================================
+# 13B. REPORT A POST (SENT TO SITE MODERATOR FOR APPROVAL)
+# =========================================================
+
+@app.route("/post/<int:post_id>/report", methods=["POST"])
+@login_required
+def report_post(post_id):
+    db = get_db()
+    post = db.execute(
+        """
+        SELECT posts.id, posts.user_id, posts.title, users.username AS author_username
+        FROM posts
+        JOIN users ON users.id = posts.user_id
+        WHERE posts.id = ?
+        """,
+        (post_id,)
+    ).fetchone()
+
+    if post is None:
+        abort(404)
+
+    if post["user_id"] == session["user_id"]:
+        flash("You cannot report your own post. You can edit or delete it directly.", "error")
+        return redirect(url_for("post_detail", post_id=post_id))
+
+    reason = request.form.get("reason", "").strip()
+    details = request.form.get("details", "").strip()
+
+    if reason not in REPORT_REASONS:
+        flash("Please select a valid reason for reporting this post.", "error")
+        return redirect(url_for("post_detail", post_id=post_id))
+
+    if len(details) > 500:
+        flash("Additional details must be 500 characters or fewer.", "error")
+        return redirect(url_for("post_detail", post_id=post_id))
+
+    already_reported = db.execute(
+        "SELECT id FROM post_reports WHERE post_id = ? AND reporter_id = ? AND status = 'pending'",
+        (post_id, session["user_id"])
+    ).fetchone()
+    if already_reported is not None:
+        flash("You have already reported this post. It is waiting for moderator review.", "info")
+        return redirect(url_for("post_detail", post_id=post_id))
+
+    db.execute(
+        """
+        INSERT INTO post_reports
+            (post_id, reporter_id, reason, details, status, post_title_snapshot, post_author_snapshot)
+        VALUES (?, ?, ?, ?, 'pending', ?, ?)
+        """,
+        (post_id, session["user_id"], reason, details, post["title"], post["author_username"])
+    )
+    db.commit()
+
+    flash(
+        "Report submitted! The site moderator will review it. "
+        "Posts are only removed if the moderator approves the report.",
+        "success"
+    )
+    return redirect(url_for("post_detail", post_id=post_id))
 
 
 # =========================================================
@@ -1819,6 +2331,16 @@ def delete_post(post_id):
     db.execute(
         "DELETE FROM posts WHERE id = ? AND user_id = ?",
         (post_id, session["user_id"])
+    )
+    db.execute(
+        """
+        UPDATE post_reports
+        SET status = 'dismissed',
+            reviewed_at = ?,
+            moderator_note = 'Post was deleted by its author.'
+        WHERE post_id = ? AND status = 'pending'
+        """,
+        (datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), post_id)
     )
     db.commit()
     flash("Your post and its comments have been deleted.", "success")
@@ -2299,9 +2821,212 @@ def impact_dashboard():
 
 
 # =========================================================
-# 23. START THE APPLICATION
+# 23. SITE MODERATOR DASHBOARD & REPORT APPROVAL
 # =========================================================
 
+@app.route("/moderator")
+@moderator_required
+def moderator_dashboard():
+    db = get_db()
+
+    pending_reports = db.execute(
+        """
+        SELECT
+            pr.id, pr.post_id, pr.reason, pr.details, pr.status, pr.created_at,
+            pr.post_title_snapshot, pr.post_author_snapshot,
+            p.title AS live_title, p.content AS live_content, p.sdg_id AS live_sdg_id,
+            p.created_at AS post_created_at,
+            rep.username AS reporter_username,
+            auth.username AS live_author_username
+        FROM post_reports pr
+        LEFT JOIN posts p ON p.id = pr.post_id
+        JOIN users rep ON rep.id = pr.reporter_id
+        LEFT JOIN users auth ON auth.id = p.user_id
+        WHERE pr.status = 'pending'
+        ORDER BY pr.created_at DESC, pr.id DESC
+        """
+    ).fetchall()
+
+    reviewed_reports = db.execute(
+        """
+        SELECT
+            pr.id, pr.post_id, pr.reason, pr.details, pr.status, pr.created_at,
+            pr.reviewed_at, pr.moderator_note,
+            pr.post_title_snapshot, pr.post_author_snapshot,
+            rep.username AS reporter_username,
+            rev.username AS reviewer_username
+        FROM post_reports pr
+        JOIN users rep ON rep.id = pr.reporter_id
+        LEFT JOIN users rev ON rev.id = pr.reviewed_by
+        WHERE pr.status IN ('approved', 'dismissed')
+        ORDER BY pr.reviewed_at DESC, pr.id DESC
+        LIMIT 50
+        """
+    ).fetchall()
+
+    recent_posts = db.execute(
+        """
+        SELECT p.id, p.title, p.sdg_id, p.created_at, u.username,
+               (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
+               (SELECT COUNT(*) FROM post_reports pr WHERE pr.post_id = p.id AND pr.status = 'pending') AS pending_reports
+        FROM posts p
+        JOIN users u ON u.id = p.user_id
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT 30
+        """
+    ).fetchall()
+
+    community_users = db.execute(
+        """
+        SELECT u.id, u.username, u.email, u.is_moderator, u.created_at,
+               (SELECT COUNT(*) FROM posts p WHERE p.user_id = u.id) AS post_count
+        FROM users u
+        ORDER BY u.is_moderator DESC, post_count DESC, u.username ASC
+        """
+    ).fetchall()
+
+    mod_user = db.execute(
+        "SELECT id, username, email FROM users WHERE id = ?",
+        (session["user_id"],)
+    ).fetchone()
+
+    stats = {
+        "pending": db.execute("SELECT COUNT(*) AS c FROM post_reports WHERE status = 'pending'").fetchone()["c"],
+        "approved": db.execute("SELECT COUNT(*) AS c FROM post_reports WHERE status = 'approved'").fetchone()["c"],
+        "dismissed": db.execute("SELECT COUNT(*) AS c FROM post_reports WHERE status = 'dismissed'").fetchone()["c"],
+        "total_posts": db.execute("SELECT COUNT(*) AS c FROM posts").fetchone()["c"],
+        "total_users": db.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"],
+    }
+
+    return render_template(
+        "moderator.html",
+        pending_reports=pending_reports,
+        reviewed_reports=reviewed_reports,
+        recent_posts=recent_posts,
+        community_users=community_users,
+        mod_user=mod_user,
+        stats=stats,
+        sdgs=sdgs,
+        username=session.get("username"),
+    )
+
+
+@app.route("/moderator/reports/<int:report_id>/approve", methods=["POST"])
+@moderator_required
+def approve_report(report_id):
+    db = get_db()
+    report = db.execute(
+        "SELECT * FROM post_reports WHERE id = ?",
+        (report_id,)
+    ).fetchone()
+
+    if report is None:
+        abort(404)
+    if report["status"] != "pending":
+        flash("That report has already been reviewed.", "info")
+        return redirect(url_for("moderator_dashboard"))
+
+    moderator_note = request.form.get("moderator_note", "").strip()[:500]
+    reviewed_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    post_id = report["post_id"]
+    post_title = report["post_title_snapshot"] or f"Post #{post_id}"
+
+    # Delete the reported post and its comments ONLY upon explicit moderator approval.
+    if post_id is not None:
+        db.execute("DELETE FROM comments WHERE post_id = ?", (post_id,))
+        db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+        db.execute(
+            """
+            UPDATE post_reports
+            SET status = 'approved',
+                reviewed_by = ?,
+                reviewed_at = ?,
+                moderator_note = ?
+            WHERE post_id = ? AND status = 'pending'
+            """,
+            (session["user_id"], reviewed_at, moderator_note, post_id)
+        )
+    else:
+        db.execute(
+            """
+            UPDATE post_reports
+            SET status = 'approved',
+                reviewed_by = ?,
+                reviewed_at = ?,
+                moderator_note = ?
+            WHERE id = ?
+            """,
+            (session["user_id"], reviewed_at, moderator_note, report_id)
+        )
+
+    db.commit()
+    flash(f'Approved! "{post_title}" and its comments have been permanently deleted.', "success")
+    return redirect(url_for("moderator_dashboard"))
+
+
+@app.route("/moderator/reports/<int:report_id>/dismiss", methods=["POST"])
+@moderator_required
+def dismiss_report(report_id):
+    db = get_db()
+    report = db.execute(
+        "SELECT * FROM post_reports WHERE id = ?",
+        (report_id,)
+    ).fetchone()
+
+    if report is None:
+        abort(404)
+    if report["status"] != "pending":
+        flash("That report has already been reviewed.", "info")
+        return redirect(url_for("moderator_dashboard"))
+
+    moderator_note = request.form.get("moderator_note", "").strip()[:500]
+    reviewed_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    db.execute(
+        """
+        UPDATE post_reports
+        SET status = 'dismissed',
+            reviewed_by = ?,
+            reviewed_at = ?,
+            moderator_note = ?
+        WHERE id = ?
+        """,
+        (session["user_id"], reviewed_at, moderator_note, report_id)
+    )
+    db.commit()
+    flash("Report dismissed. The post remains visible on the forum.", "info")
+    return redirect(url_for("moderator_dashboard"))
+
+
+@app.route("/moderator/update-email", methods=["POST"])
+@moderator_required
+def moderator_update_email():
+    new_email = request.form.get("email", "").strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", new_email):
+        flash("Please enter a valid email address.", "error")
+        return redirect(url_for("moderator_dashboard"))
+
+    db = get_db()
+    try:
+        db.execute(
+            "UPDATE users SET email = ? WHERE id = ?",
+            (new_email, session["user_id"])
+        )
+        db.commit()
+        flash("Moderator email updated! Forgot Password emails will now be sent to this address.", "success")
+    except sqlite3.IntegrityError:
+        flash("That email address is already linked to another account.", "error")
+    return redirect(url_for("moderator_dashboard"))
+
+
+# =========================================================
+# 24. START THE APPLICATION (SAFE FOR GUNICORN / RENDER)
+# =========================================================
+
+# Ensure database tables and the Moderator account exist when imported by Gunicorn on Render.
+init_db()
+
 if __name__ == "__main__":
-    init_db()
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    port = int(os.environ.get("PORT", 5000))
+    debug = os.environ.get("FLASK_DEBUG", "1") == "1" and not os.environ.get("RENDER")
+    app.run(host="0.0.0.0", port=port, debug=debug)

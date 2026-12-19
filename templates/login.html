@@ -34,6 +34,10 @@
                 <input id="password" name="password" type="password"
                        autocomplete="current-password" required>
 
+                <div class="auth-forgot-row">
+                    <a href="{{ url_for('forgot_password') }}" class="forgot-link">Forgot password?</a>
+                </div>
+
                 <button class="primary-button auth-button" type="submit">
                     Log in
                 </button>

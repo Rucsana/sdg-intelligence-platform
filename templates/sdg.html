@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#176b4d">
     <title>{{ sdg.name }} | SDG Intelligence</title>
     <link rel="stylesheet"
           href="{{ url_for('static', filename='style.css') }}">
@@ -13,8 +14,15 @@
 <nav class="navbar">
     <a class="brand" href="/">🌍 SDG Intelligence</a>
 
-    <div class="nav-account">
+    <button class="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
+        <div class="nav-account">
         <a class="back-link" href="/">← All goals</a>
+
+            {% if is_moderator %}
+                <a class="nav-button mod-nav-button" href="{{ url_for('moderator_dashboard') }}">
+                    🛡️ Moderator{% if pending_report_count %} <span class="mod-badge">{{ pending_report_count }}</span>{% endif %}
+                </a>
+            {% endif %}
 
         {% if username %}
             <span class="welcome-user">Hi, {{ username }}!</span>
@@ -122,5 +130,6 @@
     <footer>
         <p>SDG Intelligence Platform · Ideas for a sustainable future</p>
     </footer>
+    <script src="{{ url_for('static', filename='ui.js') }}"></script>
 </body>
 </html>

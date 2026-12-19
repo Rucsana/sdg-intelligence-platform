@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#176b4d">
     <title>AI SDG Problem Detector | SDG Intelligence</title>
     <link rel="stylesheet"
           href="{{ url_for('static', filename='style.css') }}">
@@ -250,7 +251,8 @@
     <div class="nav-brand">
         <a href="{{ url_for('home') }}">🌱 SDG Intelligence</a>
     </div>
-    <div class="nav-links">
+    <button class="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
+        <div class="nav-links">
         <a class="nav-button" href="{{ url_for('home') }}">Home</a>
         <a class="nav-button" href="{{ url_for('forum') }}">Community Forum</a>
         <a class="nav-button active" href="{{ url_for('detect_sdg_page') }}">AI Detector</a>
@@ -258,6 +260,12 @@
         <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
         <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
         <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+
+            {% if is_moderator %}
+                <a class="nav-button mod-nav-button" href="{{ url_for('moderator_dashboard') }}">
+                    🛡️ Moderator{% if pending_report_count %} <span class="mod-badge">{{ pending_report_count }}</span>{% endif %}
+                </a>
+            {% endif %}
 
         {% if username %}
             <span class="welcome-user">Hi, {{ username }}!</span>
@@ -526,5 +534,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+    <script src="{{ url_for('static', filename='ui.js') }}"></script>
 </body>
 </html>

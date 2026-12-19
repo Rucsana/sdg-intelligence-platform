@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#176b4d">
+    <title>Site Moderator Dashboard | SDG Intelligence</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <a class="brand" href="/">🌍 SDG Intelligence</a>
+
+        <button class="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">☰</button>
+
+        <div class="nav-account">
+            <a class="nav-button" href="/">Home</a>
+            <a class="nav-button" href="{{ url_for('forum') }}">Forum</a>
+            <a class="nav-button" href="{{ url_for('detect_sdg_page') }}" style="background:#e6f7ef; border:1.5px solid #10b981; font-weight:700; color:#047857;">🤖 AI Detector</a>
+            <a class="nav-button" href="{{ url_for('cross_connections') }}">Cross-SDG Engine</a>
+            <a class="nav-button" href="{{ url_for('action_generator_page') }}">Action Generator</a>
+            <a class="nav-button" href="{{ url_for('collaboration_matcher') }}">Collaborate</a>
+            <a class="nav-button" href="{{ url_for('impact_dashboard') }}">Dashboard</a>
+            <a class="nav-button mod-nav-button active" href="{{ url_for('moderator_dashboard') }}">
+                🛡️ Moderator{% if pending_report_count %} <span class="mod-badge">{{ pending_report_count }}</span>{% endif %}
+            </a>
+
+            {% if username %}
+                <span class="welcome-user">Hi, {{ username }}!</span>
+                <form method="POST" action="{{ url_for('logout') }}">
+                    <button class="nav-button" type="submit">Log out</button>
+                </form>
+            {% endif %}
+            <button class="nav-button dark-toggle" id="darkToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Dark Mode" type="button">🌙</button>
+        </div>
+    </nav>
+
+    <main class="forum-container mod-container">
+        <section class="forum-heading">
+            <p class="eyebrow">SITE OVERSIGHT &amp; SAFETY</p>
+            <h1>🛡️ Site Moderator Dashboard</h1>
+            <p>
+                Review reported posts carefully. A reported post is <strong>only deleted</strong> when you explicitly approve the report below.
+            </p>
+        </section>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="notice {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <!-- SUMMARY STATS -->
+        <section class="mod-stats-grid">
+            <div class="mod-stat-card stat-pending">
+                <span class="mod-stat-value">{{ stats.pending }}</span>
+                <span class="mod-stat-label">Pending Reports</span>
+            </div>
+            <div class="mod-stat-card stat-approved">
+                <span class="mod-stat-value">{{ stats.approved }}</span>
+                <span class="mod-stat-label">Approved &amp; Deleted</span>
+            </div>
+            <div class="mod-stat-card stat-dismissed">
+                <span class="mod-stat-value">{{ stats.dismissed }}</span>
+                <span class="mod-stat-label">Dismissed (Kept)</span>
+            </div>
+            <div class="mod-stat-card">
+                <span class="mod-stat-value">{{ stats.total_posts }}</span>
+                <span class="mod-stat-label">Live Posts</span>
+            </div>
+            <div class="mod-stat-card">
+                <span class="mod-stat-value">{{ stats.total_users }}</span>
+                <span class="mod-stat-label">Registered Users</span>
+            </div>
+        </section>
+
+        <!-- PENDING REPORTS QUEUE -->
+        <section class="mod-section">
+            <div class="mod-section-header">
+                <h2>🚩 Pending Post Reports</h2>
+                <span class="count-pill">{{ pending_reports|length }}</span>
+            </div>
+
+            {% if pending_reports %}
+                <div class="mod-reports-list">
+                    {% for report in pending_reports %}
+                        <article class="mod-report-card">
+                            <div class="mod-report-top">
+                                <span class="mod-reason-badge">{{ report.reason }}</span>
+                                <span class="mod-report-time">Reported {{ report.created_at }}</span>
+                            </div>
+
+                            <h3>
+                                {% if report.live_title %}
+                                    <a href="{{ url_for('post_detail', post_id=report.post_id) }}">
+                                        {{ report.live_title }}
+                                    </a>
+                                {% else %}
+                                    {{ report.post_title_snapshot or ('Post #' ~ report.post_id) }}
+                                    <span class="mod-status-pill dismissed">Deleted</span>
+                                {% endif %}
+                            </h3>
+
+                            <p class="mod-report-meta">
+                                <strong>Author:</strong> {{ report.live_author_username or report.post_author_snapshot }}
+                                · <strong>Reported by:</strong> {{ report.reporter_username }}
+                                {% if report.live_sdg_id %}
+                                    · <strong>SDG {{ report.live_sdg_id }}</strong>
+                                {% endif %}
+                            </p>
+
+                            {% if report.details %}
+                                <div class="mod-reporter-details">
+                                    <strong>Reporter's note:</strong> {{ report.details }}
+                                </div>
+                            {% endif %}
+
+                            {% if report.live_content %}
+                                <div class="mod-post-preview">
+                                    <strong>Post excerpt:</strong>
+                                    <p>{{ report.live_content[:360] }}{% if report.live_content|length > 360 %}…{% endif %}</p>
+                                    <a class="discussion-link" href="{{ url_for('post_detail', post_id=report.post_id) }}">
+                                        View full post &amp; comments →
+                                    </a>
+                                </div>
+                            {% endif %}
+
+                            <div class="mod-decision-panel">
+                                <label for="note-{{ report.id }}">Optional moderator note (saved in audit log)</label>
+                                <textarea id="note-{{ report.id }}"
+                                          class="mod-note-input"
+                                          rows="2"
+                                          maxlength="500"
+                                          placeholder="Explain why you approved or dismissed this report..."
+                                          data-report-id="{{ report.id }}"></textarea>
+
+                                <div class="mod-decision-buttons">
+                                    <form method="POST"
+                                          action="{{ url_for('approve_report', report_id=report.id) }}"
+                                          onsubmit="syncModNote(this, {{ report.id }}); return confirm('Approve this report and PERMANENTLY DELETE the reported post and its comments?');">
+                                        <input type="hidden" name="moderator_note" value="">
+                                        <button type="submit" class="mod-approve-btn">
+                                            ✅ Approve &amp; Delete Post
+                                        </button>
+                                    </form>
+
+                                    <form method="POST"
+                                          action="{{ url_for('dismiss_report', report_id=report.id) }}"
+                                          onsubmit="syncModNote(this, {{ report.id }});">
+                                        <input type="hidden" name="moderator_note" value="">
+                                        <button type="submit" class="mod-dismiss-btn">
+                                            ❌ Dismiss Report (Keep Post)
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-forum">
+                    <span>🎉</span>
+                    <h3>All caught up!</h3>
+                    <p>There are no pending post reports right now.</p>
+                </div>
+            {% endif %}
+        </section>
+
+        <!-- MODERATOR ACCOUNT EMAIL (FOR FORGOT PASSWORD) -->
+        <section class="mod-section post-form-card">
+            <h2>📧 Moderator Recovery Email</h2>
+            <p style="margin-top:0; color:#567066; font-size:0.93rem;">
+                Current email: <strong>{{ mod_user.email if mod_user else '' }}</strong>.
+                Update this to your personal email so <em>Forgot Password</em> reset links arrive in your inbox.
+            </p>
+            <form method="POST" action="{{ url_for('moderator_update_email') }}" class="mod-email-form">
+                <input type="email" name="email" placeholder="your-real-email@gmail.com" value="{{ mod_user.email if mod_user else '' }}" required>
+                <button type="submit" class="nav-button signup-button">Save Email</button>
+            </form>
+        </section>
+
+        <!-- REVIEW HISTORY -->
+        <section class="mod-section post-form-card">
+            <div class="mod-section-header">
+                <h2>🗂️ Moderation History</h2>
+                <span class="count-pill">{{ reviewed_reports|length }}</span>
+            </div>
+
+            {% if reviewed_reports %}
+                <div class="mod-table-wrap">
+                    <table class="mod-table">
+                        <thead>
+                            <tr>
+                                <th>Post</th>
+                                <th>Author</th>
+                                <th>Reporter</th>
+                                <th>Reason</th>
+                                <th>Decision</th>
+                                <th>Reviewed</th>
+                                <th>Note</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in reviewed_reports %}
+                                <tr>
+                                    <td>{{ item.post_title_snapshot or ('Post #' ~ item.post_id) }}</td>
+                                    <td>{{ item.post_author_snapshot }}</td>
+                                    <td>{{ item.reporter_username }}</td>
+                                    <td>{{ item.reason }}</td>
+                                    <td>
+                                        {% if item.status == 'approved' %}
+                                            <span class="mod-status-pill approved">Approved (Deleted)</span>
+                                        {% else %}
+                                            <span class="mod-status-pill dismissed">Dismissed (Kept)</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ item.reviewed_at or '—' }}</td>
+                                    <td>{{ item.moderator_note or '—' }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p style="color:#60756b;">No reports have been reviewed yet.</p>
+            {% endif %}
+        </section>
+
+        <!-- RECENT POSTS OVERSIGHT -->
+        <section class="mod-section post-form-card">
+            <div class="mod-section-header">
+                <h2>📰 Recent Posts Oversight</h2>
+                <span class="count-pill">{{ recent_posts|length }}</span>
+            </div>
+            <div class="mod-table-wrap">
+                <table class="mod-table">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Author</th>
+                            <th>SDG</th>
+                            <th>Comments</th>
+                            <th>Reports</th>
+                            <th>View</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in recent_posts %}
+                            <tr>
+                                <td>{{ p.title }}</td>
+                                <td>{{ p.username }}</td>
+                                <td>SDG {{ p.sdg_id }}</td>
+                                <td>{{ p.comment_count }}</td>
+                                <td>
+                                    {% if p.pending_reports %}
+                                        <span class="mod-status-pill pending">🚩 {{ p.pending_reports }}</span>
+                                    {% else %}
+                                        <span style="color:#60756b;">0</span>
+                                    {% endif %}
+                                </td>
+                                <td><a class="discussion-link" href="{{ url_for('post_detail', post_id=p.id) }}">Open →</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- REGISTERED USERS OVERVIEW -->
+        <section class="mod-section post-form-card">
+            <div class="mod-section-header">
+                <h2>👥 Registered Users</h2>
+                <span class="count-pill">{{ community_users|length }}</span>
+            </div>
+            <div class="mod-table-wrap">
+                <table class="mod-table">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Posts</th>
+                            <th>Joined</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in community_users %}
+                            <tr>
+                                <td><strong>{{ u.username }}</strong></td>
+                                <td>{{ u.email }}</td>
+                                <td>
+                                    {% if u.is_moderator == 1 %}
+                                        <span class="mod-status-pill role-mod">🛡️ Moderator</span>
+                                    {% else %}
+                                        Member
+                                    {% endif %}
+                                </td>
+                                <td>{{ u.post_count }}</td>
+                                <td>{{ u.created_at }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>SDG Intelligence Platform · Site Moderation Console</p>
+    </footer>
+
+    <script>
+    function syncModNote(form, reportId) {
+        var noteEl = document.getElementById('note-' + reportId);
+        var hidden = form.querySelector('input[name="moderator_note"]');
+        if (noteEl && hidden) {
+            hidden.value = noteEl.value.trim();
+        }
+    }
+    </script>
+    <script src="{{ url_for('static', filename='ui.js') }}"></script>
+    <script>
+    (function() {
+        if (localStorage.getItem('sdg-dark') === '1') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            var b = document.getElementById('darkToggle');
+            if (b) b.textContent = '☀️';
+        }
+    })();
+    document.getElementById('darkToggle').addEventListener('click', function() {
+        var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (isDark) {
+            document.documentElement.removeAttribute('data-theme');
+            this.textContent = '🌙';
+            localStorage.setItem('sdg-dark', '0');
+        } else {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            this.textContent = '☀️';
+            localStorage.setItem('sdg-dark', '1');
+        }
+    });
+    </script>
+</body>
+</html>
