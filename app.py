@@ -38,13 +38,28 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 if os.environ.get("RENDER") or os.environ.get("SESSION_COOKIE_SECURE") == "1":
     app.config["SESSION_COOKIE_SECURE"] = True
 
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
+USE_POSTGRES = DATABASE_URL.startswith("postgresql://")
+
+if USE_POSTGRES:
+    import psycopg
+    from psycopg.rows import dict_row
+    DB_INTEGRITY_ERRORS = (psycopg.IntegrityError,)
+    DB_ERRORS = (psycopg.Error,)
+else:
+    DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
+    DB_ERRORS = (sqlite3.Error,)
+
 DATABASE = os.environ.get(
     "DATABASE_PATH",
     os.path.join(app.root_path, "sdg_platform.db")
 )
-_db_dir = os.path.dirname(os.path.abspath(DATABASE))
-if _db_dir and not os.path.exists(_db_dir):
-    os.makedirs(_db_dir, exist_ok=True)
+if not USE_POSTGRES:
+    _db_dir = os.path.dirname(os.path.abspath(DATABASE))
+    if _db_dir and not os.path.exists(_db_dir):
+        os.makedirs(_db_dir, exist_ok=True)
 
 MODERATOR_USERNAME = os.environ.get("MODERATOR_USERNAME", "Moderator").strip() or "Moderator"
 MODERATOR_EMAIL = os.environ.get("MODERATOR_EMAIL", "moderator@sdgplatform.org").strip().lower()
@@ -357,14 +372,52 @@ SDG_KEYWORDS = {
 # 4. DATABASE CONNECTION AND INITIALISATION
 # =========================================================
 
+class _PgConnection:
+    """Thin adapter letting psycopg behave like sqlite3.Connection for this app."""
+
+    def __init__(self, dsn):
+        self._conn = psycopg.connect(dsn, row_factory=dict_row)
+
+    def execute(self, sql, params=()):
+        pg_sql = sql.replace("?", "%s")
+        cur = self._conn.cursor()
+        cur.execute(pg_sql, params or None)
+        return cur
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+
+def open_db_connection():
+    """Open a database connection (PostgreSQL when DATABASE_URL is set, else SQLite)."""
+    if USE_POSTGRES:
+        return _PgConnection(DATABASE_URL)
+    conn = sqlite3.connect(DATABASE)
+    conn.row_factory = sqlite3.Row
+    # Foreign key enforcement is intentionally left off for SQLite.
+    # The existing local schema references sdgs(id), while SDGs live in Python.
+    # All sdg_id values are validated in Python before any database write.
+    return conn
+
+
+def insert_returning_id(db, sql, params):
+    """Execute an INSERT statement and return the newly created row id on both DBs."""
+    if USE_POSTGRES:
+        row = db.execute(sql.rstrip().rstrip(";") + " RETURNING id", params).fetchone()
+        return row["id"]
+    cur = db.execute(sql, params)
+    return cur.lastrowid
+
+
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DATABASE)
-        g.db.row_factory = sqlite3.Row
-        # Foreign key enforcement is intentionally left off.
-        # The existing database schema has FOREIGN KEY (sdg_id) REFERENCES sdgs(id)
-        # but the sdgs table does not exist — SDGs are kept in the Python sdgs list.
-        # All sdg_id values are validated in Python before any database write.
+        g.db = open_db_connection()
     return g.db
 
 
@@ -376,90 +429,149 @@ def close_db(error=None):
 
 
 def init_db():
-    # This separate connection is only used during database setup.
-    db = sqlite3.connect(DATABASE)
+    # Separate setup connection used during app startup / migrations.
+    db = open_db_connection()
 
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT NOT NULL COLLATE NOCASE UNIQUE,
-            email TEXT NOT NULL COLLATE NOCASE UNIQUE,
-            password_hash TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    if USE_POSTGRES:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id SERIAL PRIMARY KEY,
+                username TEXT NOT NULL UNIQUE,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                is_moderator INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower ON users (LOWER(username))")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users (LOWER(email))")
 
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS posts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            sdg_id INTEGER NOT NULL,
-            title TEXT NOT NULL,
-            content TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id)
-        )
-    """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS posts (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                sdg_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                tags TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS comments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            post_id INTEGER NOT NULL,
-            user_id INTEGER NOT NULL,
-            content TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (post_id) REFERENCES posts(id),
-            FOREIGN KEY (user_id) REFERENCES users(id)
-        )
-    """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS comments (
+                id SERIAL PRIMARY KEY,
+                post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                content TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-    # Safe migration: add tags to an existing posts table if needed.
-    # PRAGMA rows from this setup connection are tuples, so column[1]
-    # is the column name. Existing posts and comments are preserved.
-    post_columns = db.execute("PRAGMA table_info(posts)").fetchall()
-    existing_columns = [column[1] for column in post_columns]
-    if "tags" not in existing_columns:
-        db.execute("ALTER TABLE posts ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL UNIQUE,
+                expires_at TEXT NOT NULL,
+                used INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-    # Safe migration: add is_moderator flag to users table if needed.
-    user_columns = db.execute("PRAGMA table_info(users)").fetchall()
-    existing_user_columns = [column[1] for column in user_columns]
-    if "is_moderator" not in existing_user_columns:
-        db.execute("ALTER TABLE users ADD COLUMN is_moderator INTEGER NOT NULL DEFAULT 0")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS post_reports (
+                id SERIAL PRIMARY KEY,
+                post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+                reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                reason TEXT NOT NULL,
+                details TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending',
+                reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                reviewed_at TEXT,
+                moderator_note TEXT NOT NULL DEFAULT '',
+                post_title_snapshot TEXT NOT NULL DEFAULT '',
+                post_author_snapshot TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+    else:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-    # Password reset tokens (single-use, expiring, SHA-256 hashed)
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS password_reset_tokens (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            token_hash TEXT NOT NULL UNIQUE,
-            expires_at TEXT NOT NULL,
-            used INTEGER NOT NULL DEFAULT 0,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id)
-        )
-    """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS posts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                sdg_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id)
+            )
+        """)
 
-    # Post moderation reports (posts are deleted ONLY when a moderator approves)
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS post_reports (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            post_id INTEGER,
-            reporter_id INTEGER NOT NULL,
-            reason TEXT NOT NULL,
-            details TEXT NOT NULL DEFAULT '',
-            status TEXT NOT NULL DEFAULT 'pending',
-            reviewed_by INTEGER,
-            reviewed_at TEXT,
-            moderator_note TEXT NOT NULL DEFAULT '',
-            post_title_snapshot TEXT NOT NULL DEFAULT '',
-            post_author_snapshot TEXT NOT NULL DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (post_id) REFERENCES posts(id),
-            FOREIGN KEY (reporter_id) REFERENCES users(id),
-            FOREIGN KEY (reviewed_by) REFERENCES users(id)
-        )
-    """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                content TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (post_id) REFERENCES posts(id),
+                FOREIGN KEY (user_id) REFERENCES users(id)
+            )
+        """)
+
+        # Safe SQLite migrations preserving existing local posts/users/comments.
+        post_columns = db.execute("PRAGMA table_info(posts)").fetchall()
+        existing_columns = [column["name"] for column in post_columns]
+        if "tags" not in existing_columns:
+            db.execute("ALTER TABLE posts ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+
+        user_columns = db.execute("PRAGMA table_info(users)").fetchall()
+        existing_user_columns = [column["name"] for column in user_columns]
+        if "is_moderator" not in existing_user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN is_moderator INTEGER NOT NULL DEFAULT 0")
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                expires_at TEXT NOT NULL,
+                used INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id)
+            )
+        """)
+
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS post_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER,
+                reporter_id INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                details TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending',
+                reviewed_by INTEGER,
+                reviewed_at TEXT,
+                moderator_note TEXT NOT NULL DEFAULT '',
+                post_title_snapshot TEXT NOT NULL DEFAULT '',
+                post_author_snapshot TEXT NOT NULL DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (post_id) REFERENCES posts(id),
+                FOREIGN KEY (reporter_id) REFERENCES users(id),
+                FOREIGN KEY (reviewed_by) REFERENCES users(id)
+            )
+        """)
 
     ensure_moderator_account(db)
 
@@ -470,26 +582,25 @@ def init_db():
 def ensure_moderator_account(db):
     """Ensure the dedicated site Moderator account exists with is_moderator = 1."""
     existing = db.execute(
-        "SELECT id, email, is_moderator FROM users WHERE username = ?",
+        "SELECT id, email, is_moderator FROM users WHERE LOWER(username) = LOWER(?)",
         (MODERATOR_USERNAME,)
     ).fetchone()
 
     if existing is None:
         email_to_use = MODERATOR_EMAIL
         email_taken = db.execute(
-            "SELECT id FROM users WHERE email = ?",
+            "SELECT id FROM users WHERE LOWER(email) = LOWER(?)",
             (email_to_use,)
         ).fetchone()
         if email_taken is not None:
-            # Avoid crashing startup if env email already belongs to a regular account.
             email_to_use = f"{MODERATOR_USERNAME.lower()}+mod@sdgplatform.org"
         db.execute(
             "INSERT INTO users (username, email, password_hash, is_moderator) VALUES (?, ?, ?, 1)",
             (MODERATOR_USERNAME, email_to_use, generate_password_hash(MODERATOR_PASSWORD))
         )
     else:
-        if existing[2] != 1:
-            db.execute("UPDATE users SET is_moderator = 1 WHERE id = ?", (existing[0],))
+        if existing["is_moderator"] != 1:
+            db.execute("UPDATE users SET is_moderator = 1 WHERE id = ?", (existing["id"],))
 
 
 # =========================================================
@@ -545,7 +656,7 @@ def inject_moderation_context():
                 pending_count = db.execute(
                     "SELECT COUNT(*) AS cnt FROM post_reports WHERE status = 'pending'"
                 ).fetchone()["cnt"]
-        except sqlite3.Error:
+        except DB_ERRORS:
             pass
     return {
         "is_moderator": mod_flag,
@@ -1688,7 +1799,7 @@ def sdg_page(sdg_id):
         JOIN users ON posts.user_id = users.id
         LEFT JOIN comments ON comments.post_id = posts.id
         WHERE posts.sdg_id = ?
-        GROUP BY posts.id
+        GROUP BY posts.id, posts.title, posts.created_at, users.username
         ORDER BY posts.created_at DESC
         LIMIT 5
     """, (sdg_id,)).fetchall()
@@ -1727,17 +1838,19 @@ def register():
 
         db = get_db()
         try:
-            cursor = db.execute(
+            new_user_id = insert_returning_id(
+                db,
                 "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
                 (username, email, generate_password_hash(password))
             )
             db.commit()
-        except sqlite3.IntegrityError:
+        except DB_INTEGRITY_ERRORS:
+            db.rollback()
             flash("That username or email is already registered.", "error")
             return render_template("register.html")
 
         session.clear()
-        session["user_id"] = cursor.lastrowid
+        session["user_id"] = new_user_id
         session["username"] = username
         flash("Your account has been created. Welcome!", "success")
         return redirect(url_for("home"))
@@ -1756,7 +1869,7 @@ def login():
         password = request.form.get("password", "")
 
         user = get_db().execute(
-            "SELECT * FROM users WHERE username = ?",
+            "SELECT * FROM users WHERE LOWER(username) = LOWER(?)",
             (username,)
         ).fetchone()
 
@@ -1792,8 +1905,8 @@ def forgot_password():
 
         db = get_db()
         user = db.execute(
-            "SELECT id, username, email FROM users WHERE email = ? OR username = ?",
-            (identifier.lower(), identifier)
+            "SELECT id, username, email FROM users WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)",
+            (identifier, identifier)
         ).fetchone()
 
         generic_msg = (
@@ -1939,7 +2052,7 @@ def forum():
     params = []
 
     if search_query:
-        conditions.append("(posts.title LIKE ? OR posts.content LIKE ? OR posts.tags LIKE ?)")
+        conditions.append("(LOWER(posts.title) LIKE LOWER(?) OR LOWER(posts.content) LIKE LOWER(?) OR LOWER(posts.tags) LIKE LOWER(?))")
         pattern = f"%{search_query}%"
         params.extend([pattern, pattern, pattern])
 
@@ -2327,11 +2440,6 @@ def delete_post(post_id):
     if post["user_id"] != session["user_id"]:
         abort(403)
 
-    db.execute("DELETE FROM comments WHERE post_id = ?", (post_id,))
-    db.execute(
-        "DELETE FROM posts WHERE id = ? AND user_id = ?",
-        (post_id, session["user_id"])
-    )
     db.execute(
         """
         UPDATE post_reports
@@ -2341,6 +2449,12 @@ def delete_post(post_id):
         WHERE post_id = ? AND status = 'pending'
         """,
         (datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), post_id)
+    )
+    db.execute("UPDATE post_reports SET post_id = NULL WHERE post_id = ?", (post_id,))
+    db.execute("DELETE FROM comments WHERE post_id = ?", (post_id,))
+    db.execute(
+        "DELETE FROM posts WHERE id = ? AND user_id = ?",
+        (post_id, session["user_id"])
     )
     db.commit()
     flash("Your post and its comments have been deleted.", "success")
@@ -2933,8 +3047,6 @@ def approve_report(report_id):
 
     # Delete the reported post and its comments ONLY upon explicit moderator approval.
     if post_id is not None:
-        db.execute("DELETE FROM comments WHERE post_id = ?", (post_id,))
-        db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
         db.execute(
             """
             UPDATE post_reports
@@ -2946,6 +3058,9 @@ def approve_report(report_id):
             """,
             (session["user_id"], reviewed_at, moderator_note, post_id)
         )
+        db.execute("UPDATE post_reports SET post_id = NULL WHERE post_id = ?", (post_id,))
+        db.execute("DELETE FROM comments WHERE post_id = ?", (post_id,))
+        db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
     else:
         db.execute(
             """
@@ -3014,7 +3129,8 @@ def moderator_update_email():
         )
         db.commit()
         flash("Moderator email updated! Forgot Password emails will now be sent to this address.", "success")
-    except sqlite3.IntegrityError:
+    except DB_INTEGRITY_ERRORS:
+        db.rollback()
         flash("That email address is already linked to another account.", "error")
     return redirect(url_for("moderator_dashboard"))
 

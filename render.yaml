@@ -10,6 +10,9 @@ services:
         generateValue: true
       - key: PYTHON_VERSION
         value: 3.12.7
+      # Paste your free Neon PostgreSQL connection string here so posts stay PERMANENT:
+      - key: DATABASE_URL
+        sync: false
       - key: MODERATOR_USERNAME
         value: Moderator
       - key: MODERATOR_EMAIL
@@ -23,12 +26,3 @@ services:
         sync: false
       - key: RESEND_FROM
         value: "SDG Intelligence <onboarding@resend.dev>"
-      # Alternative: Gmail SMTP (App Password required)
-      # - key: MAIL_USERNAME
-      #   sync: false
-      # - key: MAIL_PASSWORD
-      #   sync: false
-      # - key: SMTP_HOST
-      #   value: smtp.gmail.com
-      # - key: SMTP_PORT
-      #   value: "587"
